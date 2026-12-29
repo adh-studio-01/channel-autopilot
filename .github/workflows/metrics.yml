@@ -33,6 +33,8 @@ jobs:
           git config user.name autopilot
           git config user.email autopilot@users.noreply.github.com
       - run: python autopilot.py metrics
+      - run: python autopilot.py posts
+        if: always()
       - name: Tell me if something broke
         if: failure()
         env:

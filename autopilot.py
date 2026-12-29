@@ -657,6 +657,97 @@ def yt_numbers(channel, video):
     return out
 
 
+POST_FIELDS = ["checked", "channel", "platform", "type", "posted", "title", "views", "views_24h", "reach", "likes", "comments", "shares", "saves", "avg_watch_s", "skip_rate", "url", "id"]
+
+
+def ig_posts(channel):
+    _, user = ig_verified(channel)
+    token = ig_token(channel)[1]
+    for item in ig_call("GET", f"{user}/media", token, {"fields": "id,media_product_type,timestamp,caption,permalink", "limit": "50"}).get("data", []):
+        if item.get("media_product_type") != "REELS":
+            continue
+        title = ((item.get("caption") or "").strip().splitlines() or ["(no caption)"])[0].strip()
+        yield {"id": item["id"], "type": "Short", "posted": item["timestamp"], "title": title, "url": item.get("permalink", ""), **ig_numbers(channel, item["id"])}
+
+
+def yt_posts(channel):
+    auth = {"Authorization": f"Bearer {yt_access(channel)}"}
+    uploads = http("GET", f"{GOOGLE}/youtube/v3/channels?part=contentDetails&mine=true", headers=auth)["items"][0]["contentDetails"]["relatedPlaylists"]["uploads"]
+    try:
+        rows = http("GET", f"{GOOGLE}/youtube/v3/playlistItems?part=contentDetails&maxResults=50&playlistId={uploads}", headers=auth).get("items", [])
+    except ApiError:  # a channel without uploads has no playlist yet
+        return
+    ids = ",".join(r["contentDetails"]["videoId"] for r in rows)
+    if not ids:
+        return
+    watch = {}
+    try:  # YouTube Analytics lags by a day or two
+        query = {"ids": "channel==MINE", "startDate": "2020-01-01", "endDate": now().date().isoformat(), "dimensions": "video", "metrics": "views,averageViewDuration,shares", "sort": "-views", "maxResults": "200"}
+        for row in http("GET", f"{ANALYTICS}/v2/reports?" + urllib.parse.urlencode(query), headers=auth).get("rows") or []:
+            watch[row[0]] = {"avg_watch_s": row[2], "shares": row[3]}
+    except ApiError:
+        pass
+    for v in http("GET", f"{GOOGLE}/youtube/v3/videos?part=snippet,status,statistics,contentDetails&id={ids}", headers=auth).get("items", []):
+        if v["status"].get("privacyStatus") != "public":
+            continue
+        h, m, sec = (int(x or 0) for x in re.fullmatch(r"P(?:\d+D)?T?(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?", v["contentDetails"].get("duration", "PT0S")).groups())
+        stats = {k: int(n) for k, n in v.get("statistics", {}).items()}
+        yield {"id": v["id"], "type": "Long video" if h * 3600 + m * 60 + sec > 180 else "Short", "posted": v["snippet"]["publishedAt"], "title": v["snippet"]["title"].strip(), "url": f"https://youtu.be/{v['id']}",
+               "views": stats.get("viewCount"), "likes": stats.get("likeCount"), "comments": stats.get("commentCount"), **watch.get(v["id"], {})}
+
+
+def when(text):
+    return dt.datetime.fromisoformat(re.sub(r"([+-]\d\d)(\d\d)$", r"\1:\2", text.replace("Z", "+00:00")))
+
+
+def cmd_posts(_args):
+    """Numbers for every public post on every connected account, whoever uploaded it."""
+    checked, failed, rows = now(), 0, []
+    log = ROOT / "data" / "history.csv"
+    history = []
+    if log.exists():
+        with log.open(encoding="utf-8") as handle:
+            history = [r for r in csv.DictReader(handle) if checked - when(r["checked"]) < dt.timedelta(days=30)]
+    for channel in config()["channels"]:
+        for platform, fetch, name in (("instagram", ig_posts, ig_token(channel)[1]), ("youtube", yt_posts, secret("YT_REFRESH", channel)[1])):
+            if not name:
+                continue
+            try:
+                found = list(fetch(channel))
+            except (ApiError, KeyError, IndexError) as error:
+                failed += 1
+                print(f"PROBLEM {channel} ({platform}): {error}")
+                continue
+            for post in found:
+                old = [r for r in history if r["id"] == post["id"] and checked - when(r["checked"]) >= dt.timedelta(hours=20) and r["views"]]
+                if checked - when(post["posted"]) < dt.timedelta(hours=24):
+                    post["views_24h"] = post.get("views")
+                elif old and post.get("views") is not None:
+                    last = max(old, key=lambda r: when(r["checked"]))
+                    days = (checked - when(last["checked"])).total_seconds() / 86400
+                    post["views_24h"] = max(0, round((post["views"] - int(last["views"])) / days))
+                rows.append({"checked": checked.isoformat(timespec="minutes"), "channel": channel, "platform": platform, **post})
+    if failed:  # keep the last good numbers of an account that could not be read
+        table = ROOT / "data" / "posts.csv"
+        have = {(r["channel"], r["platform"]) for r in rows}
+        if table.exists():
+            with table.open(encoding="utf-8") as handle:
+                rows += [r for r in csv.DictReader(handle) if (r["channel"], r["platform"]) not in have]
+    rows.sort(key=lambda r: when(r["posted"]), reverse=True)
+    (ROOT / "data").mkdir(exist_ok=True)
+    with (ROOT / "data" / "posts.csv").open("w", newline="", encoding="utf-8") as handle:
+        out = csv.DictWriter(handle, POST_FIELDS, extrasaction="ignore")
+        out.writeheader()
+        out.writerows(rows)
+    with log.open("w", newline="", encoding="utf-8") as handle:
+        out = csv.DictWriter(handle, ["checked", "id", "views", "shares"], extrasaction="ignore")
+        out.writeheader()
+        out.writerows(history + [r for r in rows if r["checked"] == checked.isoformat(timespec="minutes")])
+    persist("Update every post's numbers")
+    print(f"Saved numbers for {len(rows)} posts on all channels.")
+    return 1 if failed else 0
+
+
 def cmd_metrics(_args):
     table, failed, checked = ROOT / "data" / "metrics.csv", 0, now()
     rows = []
@@ -714,6 +805,7 @@ def main():
     sub = parser.add_subparsers(dest="command", required=True)
     sub.add_parser("check").set_defaults(run=cmd_check)
     sub.add_parser("inventory").set_defaults(run=cmd_inventory)
+    sub.add_parser("posts").set_defaults(run=cmd_posts)
     sub.add_parser("metrics").set_defaults(run=cmd_metrics)
     sub.add_parser("refresh").set_defaults(run=cmd_refresh)
     p = sub.add_parser("publish")

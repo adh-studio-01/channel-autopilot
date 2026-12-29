@@ -29,9 +29,11 @@ class Fake(BaseHTTPRequestHandler):
             return self.send({"data": [{"name": m, "values": [{"value": v[m]}]} for m in q["metric"].split(",")]})
         if "/C" in p: return self.send({"status_code": w["container"]})
         if "/M" in p: return self.send({"permalink": "https://ig/M1"})
-        if p.endswith("/channels"): return self.send({"items": [{"id": "UCtest", "snippet": {"customUrl": "@" + w["yt"], "title": "T"}}]})
+        if p.endswith("/channels"): return self.send({"items": [{"id": "UCtest", "snippet": {"customUrl": "@" + w["yt"], "title": "T"}, "contentDetails": {"relatedPlaylists": {"uploads": "UU"}}}]})
+        if p.endswith("/playlistItems"): return self.send({"items": [{"contentDetails": {"videoId": i}} for i in ("Y1", "Y2")]})
+        if p.endswith("/videos") and "snippet" in q["part"]: return self.send({"items": [{"id": i, "snippet": {"title": "Film, one", "publishedAt": "2026-12-28T14:30:00Z"}, "status": {"privacyStatus": s}, "contentDetails": {"duration": "PT8M3S"}, "statistics": {"viewCount": str(w["ytviews"]), "likeCount": "9"}} for i, s in (("Y1", "public"), ("Y2", "private"))]})
         if p.endswith("/videos"): return self.send({"items": [{"statistics": {"viewCount": "200", "likeCount": "9", "commentCount": "1"}}]})
-        if p.endswith("/reports"): return self.send({"rows": [[31, 4]]})
+        if p.endswith("/reports"): return self.send({"rows": [["Y1", 100, 31, 4]] if q.get("dimensions") else [[31, 4]]})
         self.send({}, 404)
 
     def do_POST(self):
@@ -139,6 +141,13 @@ class Autopilot(unittest.TestCase):
     def test_dry_run_posts_nothing(self):
         self.queue(platforms=["instagram", "youtube"], due="2027-01-05T06:30:00-08:00"); done = self.run_it("publish", "--dry-run")
         self.assertEqual((done.returncode, self.world["published"], self.world["uploads"]), (0, 0, 0)); self.assertFalse((self.dir / "state" / "vit.json").exists())
+
+    def test_every_post_on_the_account(self):
+        self.world["ytviews"] = 200; self.world["reels"] = [{"id": "R1", "media_product_type": "REELS", "timestamp": "2026-12-28T04:38:00+0000", "caption": "BITS 😭\n#x", "permalink": "https://ig/R1"}, {"id": "P1", "media_product_type": "FEED", "timestamp": "2026-12-28T04:38:00+0000"}]
+        rows = lambda: {r["id"]: r for r in csv.DictReader((self.dir / "data" / "posts.csv").read_text().splitlines()) if r["channel"] == "aajdekhtehai"}
+        self.assertEqual(self.run_it("posts").returncode, 0); got = rows(); self.assertEqual(sorted(got), ["R1", "Y1"])
+        self.assertEqual((got["R1"]["title"], got["R1"]["shares"], got["R1"]["views_24h"], got["Y1"]["type"], got["Y1"]["avg_watch_s"], got["Y1"]["shares"]), ("BITS 😭", "96", "", "Long video", "31", "4"))
+        self.world["ytviews"] = 500; self.env["AUTOPILOT_NOW"] = "2026-12-31T20:40:00-08:00"; self.run_it("posts"); self.assertEqual((rows()["Y1"]["views"], rows()["Y1"]["views_24h"]), ("500", "300"))
 
     def test_numbers(self):
         self.queue(platforms=["instagram", "youtube"]); self.run_it("publish"); self.world["picky"] = True; self.env["AUTOPILOT_NOW"] = "2026-12-31T20:40:00-08:00"
