@@ -526,11 +526,11 @@ def cmd_check(_args):
             try:
                 _, user = ig_verified(channel)
                 print(f"OK    {channel:17} instagram  connected to @{info['instagram']}")
-                latest = ig_call("GET", f"{user}/media", token, {"fields": "id,media_product_type,timestamp", "limit": "5"}).get("data", [])
-                reel = next((m for m in latest if m.get("media_product_type") == "REELS"), None)
-                if reel:
+                latest = ig_call("GET", f"{user}/media", token, {"fields": "id,media_product_type,timestamp,caption", "limit": "8"}).get("data", [])
+                for reel in [m for m in latest if m.get("media_product_type") == "REELS"]:
                     seen = {k: v for k, v in ig_numbers(channel, reel["id"]).items() if v is not None}
-                    print(f"OK    {channel:17} instagram  can read stats, latest reel: {seen}")
+                    first = ((reel.get("caption") or "").strip().splitlines() or [""])[0][:60]
+                    print(f"OK    {channel:17} instagram  reel {reel.get('timestamp', '')[:16]} {first!r}: {seen}")
             except (ApiError, KeyError) as error:
                 failed += 1
                 print(f"FIX   {channel:17} instagram  {error}")
