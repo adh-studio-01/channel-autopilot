@@ -478,8 +478,13 @@ def cmd_check(_args):
             print(f"--    {channel:17} instagram  skipped (no handle in config.json)")
         else:
             try:
-                ig_verified(channel)
+                _, user = ig_verified(channel)
                 print(f"OK    {channel:17} instagram  connected to @{info['instagram']}")
+                latest = ig_call("GET", f"{user}/media", token, {"fields": "id,media_product_type,timestamp", "limit": "5"}).get("data", [])
+                reel = next((m for m in latest if m.get("media_product_type") == "REELS"), None)
+                if reel:
+                    seen = {k: v for k, v in ig_numbers(channel, reel["id"]).items() if v is not None}
+                    print(f"OK    {channel:17} instagram  can read stats, latest reel: {seen}")
             except (ApiError, KeyError) as error:
                 failed += 1
                 print(f"FIX   {channel:17} instagram  {error}")
