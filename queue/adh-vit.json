@@ -3,7 +3,8 @@
   "channel": "aajdekhtehai",
   "due": "2026-12-30T20:30:00-08:00",
   "platforms": [
-    "instagram"
+    "instagram",
+    "youtube"
   ],
   "video": "adh-vit.mp4",
   "title": "POV: Aankh khuli aur tum VIT Vellore mein ho #shorts",
@@ -11,5 +12,13 @@
   "short": true,
   "ai_label": true,
   "approved": true,
-  "cover": "adh-vit.jpg"
+  "cover": "adh-vit.jpg",
+  "youtube_category": "24",
+  "tags": [
+    "vit vellore",
+    "vit",
+    "hostel life",
+    "college",
+    "pov"
+  ]
 }

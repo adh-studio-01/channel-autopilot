@@ -3,7 +3,8 @@
   "channel": "aajdekhtehai",
   "due": "2026-12-31T06:30:00-08:00",
   "platforms": [
-    "instagram"
+    "instagram",
+    "youtube"
   ],
   "video": "adh-hansraj.mp4",
   "title": "POV: Aankh khuli aur tum Hansraj mein ho #shorts",
@@ -11,5 +12,13 @@
   "short": true,
   "ai_label": true,
   "approved": true,
-  "cover": "adh-hansraj.jpg"
+  "cover": "adh-hansraj.jpg",
+  "youtube_category": "24",
+  "tags": [
+    "hansraj college",
+    "delhi university",
+    "north campus",
+    "college",
+    "pov"
+  ]
 }
