@@ -69,3 +69,7 @@ If something breaks, GitHub opens an issue in the repository, and emails you if 
     python autopilot.py publish --dry-run
     python autopilot.py metrics
     python -m unittest discover tests
+
+## Privacy
+
+See the [privacy policy](PRIVACY.md).
