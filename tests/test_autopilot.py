@@ -29,7 +29,7 @@ class Fake(BaseHTTPRequestHandler):
             return self.send({"data": [{"name": m, "values": [{"value": v[m]}]} for m in q["metric"].split(",")]})
         if "/C" in p: return self.send({"status_code": w["container"]})
         if "/M" in p: return self.send({"permalink": "https://ig/M1"})
-        if p.endswith("/channels"): return self.send({"items": [{"snippet": {"customUrl": "@" + w["yt"], "title": "T"}}]})
+        if p.endswith("/channels"): return self.send({"items": [{"id": "UCtest", "snippet": {"customUrl": "@" + w["yt"], "title": "T"}}]})
         if p.endswith("/videos"): return self.send({"items": [{"statistics": {"viewCount": "200", "likeCount": "9", "commentCount": "1"}}]})
         if p.endswith("/reports"): return self.send({"rows": [[31, 4]]})
         self.send({}, 404)
@@ -52,7 +52,7 @@ class Fake(BaseHTTPRequestHandler):
 class Autopilot(unittest.TestCase):
     def setUp(self):
         self.dir = pathlib.Path(tempfile.mkdtemp()); shutil.copy(HERE / "config.json", self.dir)
-        cfg = json.loads((self.dir / "config.json").read_text()); cfg["channels"]["aajdekhtehai"]["youtube"] = "AajDekhteHai"; self.config(cfg)
+        cfg = json.loads((self.dir / "config.json").read_text()); cfg["channels"]["aajdekhtehai"].update(youtube="AajDekhteHai"); cfg["channels"]["aajdekhtehai"].pop("youtube_id", None); self.config(cfg)
         for name in ("queue", "state", "data"): (self.dir / name).mkdir()
         self.server = ThreadingHTTPServer(("127.0.0.1", 0), Fake)
         self.world = self.server.world = dict(ig="aajdekhtehai", yt="aajdekhtehai", reels=[], containers=[], published=0, uploads=0, crash=False, picky=False, expires=0, container="FINISHED")
@@ -74,6 +74,11 @@ class Autopilot(unittest.TestCase):
         self.assertNotIn("Traceback", done.stderr); self.assertNotIn("SECRET-", done.stdout + done.stderr); return done
 
     def state(self, platform="instagram"): return json.loads((self.dir / "state" / "vit.json").read_text())[platform]
+
+    def test_channel_id_decides(self):
+        info = self.cfg["channels"]["aajdekhtehai"]
+        info["youtube_id"] = "UCsomeoneelse"; self.config(self.cfg); self.queue(platforms=["youtube"]); self.assertIn("nothing was posted", self.run_it("publish").stdout); self.assertEqual(self.world["uploads"], 0)
+        info.update(youtube_id="UCtest", youtube="old-handle"); self.config(self.cfg); self.queue(id="vit2", platforms=["youtube"]); self.run_it("publish", "--only", "vit2"); self.assertEqual(self.world["uploads"], 1)
 
     def test_posts_once(self):
         self.queue(platforms=["instagram", "youtube"])
