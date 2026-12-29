@@ -249,15 +249,23 @@ def yt_account(channel):
     items = http("GET", f"{GOOGLE}/youtube/v3/channels?part=snippet&mine=true", headers=auth).get("items", [])
     if not items:
         raise ApiError("this login has no YouTube channel")
-    return auth, items[0]["snippet"].get("customUrl", "").lstrip("@"), items[0]["snippet"]["title"]
+    return auth, items[0]["snippet"].get("customUrl", "").lstrip("@"), items[0]["snippet"]["title"], items[0].get("id", "")
+
+
+def yt_matches(channel, handle, channel_id):
+    """The permanent channel ID decides when config.json has one, so the handle can be changed freely."""
+    info = config()["channels"][channel]
+    if info.get("youtube_id"):
+        return channel_id == info["youtube_id"]
+    return bool(handle) and handle.lower() == info["youtube"].lstrip("@").lower()
 
 
 def yt_publish(post, record, save, dry):
     if record.get("status") == "publishing":
         raise NeedsCheck("an earlier upload stopped half way; check YouTube Studio before trying again")
     expected = config()["channels"][post["channel"]]["youtube"].lstrip("@").lower()
-    auth, handle, title = yt_account(post["channel"])
-    if handle.lower() != expected:
+    auth, handle, title, channel_id = yt_account(post["channel"])
+    if not yt_matches(post["channel"], handle, channel_id):
         raise ApiError(f"this login belongs to @{handle} ({title}), but config.json says @{expected or '(blank)'}; nothing was posted")
     _, video = http("GET", media_url(post["video"]), timeout=600, raw=True)
     if dry:
@@ -531,10 +539,10 @@ def cmd_check(_args):
             print(f"--    {channel:17} youtube    not connected ({name} is empty)")
             continue
         try:
-            handle = yt_account(channel)[1]
-            right = handle.lower() == info["youtube"].lstrip("@").lower()
+            _, handle, _, channel_id = yt_account(channel)
+            right = yt_matches(channel, handle, channel_id)
             failed += not right
-            print(f"{'OK   ' if right else 'FIX  '} {channel:17} youtube    connected to @{handle}" + ("" if right else f", but config.json says @{info['youtube'] or '(blank)'}"))
+            print(f"{'OK   ' if right else 'FIX  '} {channel:17} youtube    connected to @{handle} ({channel_id})" + ("" if right else f", but config.json says @{info['youtube'] or '(blank)'}"))
         except (ApiError, KeyError) as error:
             failed += 1
             print(f"FIX   {channel:17} youtube    {error}")

@@ -6,7 +6,7 @@
   "channels": {
     "aajdekhtehai":    {"mode": "approve", "instagram": "aajdekhtehai", "youtube": "",            "max_per_day": 3},
     "mainwahatha":     {"mode": "approve", "instagram": "mainwahatha",  "youtube": "",            "max_per_day": 3},
-    "youdlastaday":    {"mode": "approve", "instagram": "youdlastaday", "youtube": "YoudLastADayPov", "max_per_day": 3},
+    "youdlastaday":    {"mode": "approve", "instagram": "youdlastaday", "youtube": "YoudLastADay-z5h", "youtube_id": "UCDwm8dYK1p_S7uiYocdybZQ", "max_per_day": 3},
     "itdependsok":     {"mode": "approve", "instagram": "",             "youtube": "ItDependsOk", "max_per_day": 3},
     "richereventually":{"mode": "approve", "instagram": "",             "youtube": "",            "max_per_day": 3}
   }
