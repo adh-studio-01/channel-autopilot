@@ -6,4 +6,4 @@ Latest numbers per post. Shares per 100 is shares per 100 people reached (per 10
 
 | Post | Where | Hours live | Views | Shares per 100 | Avg watch | Skipped |
 |---|---|---|---|---|---|---|
-| ylad-roman-toilet | youtube | 2 | 0 |  | 0 s |  |
+| ylad-roman-toilet | youtube | 3 | 0 |  | 0 s |  |
