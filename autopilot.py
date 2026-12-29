@@ -549,6 +549,36 @@ def cmd_check(_args):
     return 1 if failed else 0
 
 
+def cmd_inventory(_args):
+    """List everything already posted on every connected account."""
+    for channel, info in config()["channels"].items():
+        try:
+            _, user = ig_verified(channel)
+            token = ig_token(channel)[1]
+            page = ig_call("GET", f"{user}/media", token, {"fields": "id,media_product_type,timestamp,caption,permalink", "limit": "50"})
+            for item in page.get("data", []):
+                first = ((item.get("caption") or "").strip().splitlines() or [""])[0][:90]
+                print(f"POST  {channel:17} instagram  {item.get('timestamp', '')[:16]} {item.get('media_product_type')} {first!r} {item.get('permalink', '')}")
+        except (ApiError, KeyError, TypeError) as error:
+            print(f"FIX   {channel:17} instagram  {error}")
+        try:
+            auth = {"Authorization": f"Bearer {yt_access(channel)}"}
+            uploads = http("GET", f"{GOOGLE}/youtube/v3/channels?part=contentDetails&mine=true", headers=auth)["items"][0]["contentDetails"]["relatedPlaylists"]["uploads"]
+            try:
+                rows = http("GET", f"{GOOGLE}/youtube/v3/playlistItems?part=contentDetails&maxResults=50&playlistId={uploads}", headers=auth).get("items", [])
+            except ApiError:  # a channel without uploads has no playlist yet
+                rows = []
+            ids = ",".join(r["contentDetails"]["videoId"] for r in rows)
+            items = http("GET", f"{GOOGLE}/youtube/v3/videos?part=snippet,status,statistics,contentDetails&id={ids}", headers=auth).get("items", []) if ids else []
+            for v in items:
+                print(f"POST  {channel:17} youtube    {v['snippet']['publishedAt'][:16]} {v['status']['privacyStatus']} {v['status'].get('publishAt', '')} {v['contentDetails'].get('duration')} views={v.get('statistics', {}).get('viewCount')} {v['snippet']['title']!r} https://youtu.be/{v['id']}")
+            if not items:
+                print(f"POST  {channel:17} youtube    nothing uploaded")
+        except (ApiError, KeyError, IndexError) as error:
+            print(f"FIX   {channel:17} youtube    {error}")
+    return 0
+
+
 def cmd_refresh(_args):
     failed = 0
     keys = {}
@@ -683,6 +713,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = parser.add_subparsers(dest="command", required=True)
     sub.add_parser("check").set_defaults(run=cmd_check)
+    sub.add_parser("inventory").set_defaults(run=cmd_inventory)
     sub.add_parser("metrics").set_defaults(run=cmd_metrics)
     sub.add_parser("refresh").set_defaults(run=cmd_refresh)
     p = sub.add_parser("publish")

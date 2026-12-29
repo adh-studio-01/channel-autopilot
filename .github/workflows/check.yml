@@ -29,4 +29,5 @@ jobs:
       - run: |
           git config user.name autopilot
           git config user.email autopilot@users.noreply.github.com
+      - run: python autopilot.py inventory
       - run: python autopilot.py check && python autopilot.py publish --dry-run
