@@ -1,7 +1,7 @@
 {
   "id": "adh-iitb",
   "channel": "aajdekhtehai",
-  "due": "2026-12-30T06:30:00-08:00",
+  "due": "2026-12-29T20:30:00-08:00",
   "platforms": [
     "instagram"
   ],
@@ -10,6 +10,6 @@
   "caption": "IIT Bombay but it’s a PS2 game 🐆💀\n\nBahar leopard hai? Toh ek Maggi aur.\n\nUs dost ko bhejo jiski attendance 79% pe atki hai 👇\n\n#IITBombay #IITB #ps2 #hostellife #pov",
   "short": true,
   "ai_label": true,
-  "approved": false,
+  "approved": true,
   "cover": "adh-iitb.jpg"
 }

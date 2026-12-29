@@ -1,7 +1,7 @@
 {
   "id": "adh-hansraj",
   "channel": "aajdekhtehai",
-  "due": "2026-12-30T20:30:00-08:00",
+  "due": "2026-12-31T06:30:00-08:00",
   "platforms": [
     "instagram"
   ],
@@ -10,6 +10,6 @@
   "caption": "POV: Aankh khuli aur tum Hansraj mein ho 🚇\n\n2 ghante ka safar. Class cancel. Phir bhi best din.\n\nApne LP wale group ko bhejo 👇\n\nAgla DU college kaunsa?\n\n#HansrajCollege #DelhiUniversity #NorthCampus #DU #collegelife",
   "short": true,
   "ai_label": true,
-  "approved": false,
+  "approved": true,
   "cover": "adh-hansraj.jpg"
 }

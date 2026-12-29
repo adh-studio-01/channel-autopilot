@@ -1,7 +1,7 @@
 {
   "id": "adh-vit",
   "channel": "aajdekhtehai",
-  "due": "2026-12-29T20:30:00-08:00",
+  "due": "2026-12-30T20:30:00-08:00",
   "platforms": [
     "instagram"
   ],
@@ -10,6 +10,6 @@
   "caption": "POV: Aankh khuli aur tum VIT Vellore mein ho 🥵\n\nSlot gaya. ID gaya. Attendance 74%.\n\nUs dost ko bhejo jiski wajah se tumhara slot gaya 👇\n\nAgla college kaunsa?\n\n#VITVellore #VIT #FFCS #Riviera #hostellife",
   "short": true,
   "ai_label": true,
-  "approved": false,
+  "approved": true,
   "cover": "adh-vit.jpg"
 }

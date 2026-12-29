@@ -1,7 +1,7 @@
 {
   "id": "adh-iitk",
   "channel": "aajdekhtehai",
-  "due": "2026-12-31T06:30:00-08:00",
+  "due": "2026-12-30T06:30:00-08:00",
   "platforms": [
     "instagram"
   ],
@@ -10,6 +10,6 @@
   "caption": "IIT Kanpur but it’s a PS2 game 🦚💀\n\nMor bhi judge kar raha hai.\n\nUs dost ko bhejo jo fog mein L20 dhoondh raha tha 👇\n\n#IITKanpur #IITK #ps2 #hostellife #pov",
   "short": true,
   "ai_label": true,
-  "approved": false,
+  "approved": true,
   "cover": "adh-iitk.jpg"
 }
