@@ -417,6 +417,14 @@ def cmd_add(args):
     post = {"id": args.id, "channel": args.channel, "due": args.due, "platforms": args.platforms.split(","),
             "video": f"{args.id}.mp4", "title": args.title, "caption": pathlib.Path(args.caption_file).read_text(encoding="utf-8").strip(),
             "short": not args.long, "ai_label": True, "approved": args.approved}
+    if args.youtube_description_file:
+        post["youtube_description"] = pathlib.Path(args.youtube_description_file).read_text(encoding="utf-8").strip()
+    if args.tags:
+        post["tags"] = [t.strip() for t in args.tags.split(",") if t.strip()]
+    if args.youtube_category:
+        post["youtube_category"] = args.youtube_category
+    if args.instagram_location_id:
+        post["instagram_location_id"] = args.instagram_location_id
     if args.cover:
         post["cover"] = f"{args.id}.jpg"
     bad = problems(post, cfg)
@@ -651,6 +659,10 @@ def main():
         p.add_argument("--" + name, required=True)
     p.add_argument("--title", default="")
     p.add_argument("--cover")
+    p.add_argument("--youtube-description-file", help="if it differs from the Instagram caption")
+    p.add_argument("--tags", help="YouTube tags, separated by commas")
+    p.add_argument("--youtube-category", help="24 entertainment, 27 education")
+    p.add_argument("--instagram-location-id")
     p.add_argument("--platforms", default="instagram,youtube")
     p.add_argument("--long", action="store_true", help="a normal YouTube video, not a Short")
     p.add_argument("--approved", action="store_true")
