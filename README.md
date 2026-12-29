@@ -12,19 +12,16 @@ Do this on a computer. Tokens go only into GitHub's Secrets page. Never paste on
 3. Secrets are added under **Settings > Secrets and variables > Actions > New repository secret**.
 
 ### 2. Instagram
-1. Check that each account is a Creator or Business account.
-2. At https://developers.facebook.com/apps create an app and choose the Instagram use case, then open **API setup with Instagram login**.
-3. Under **Generate access tokens**, add each account. If it asks for a tester invite, accept it on instagram.com under **Settings > Website permissions > Apps and websites > Tester invites**.
-4. Allow these permissions: `instagram_business_basic`, `instagram_business_content_publish`, `instagram_business_manage_insights`.
-5. Generate a token per account and save it as a secret:
+Meta apps made since late October 2026 use "Unified login".
 
-| Account | Secret name |
-|---|---|
-| Aaj Dekhte Hai | `IG_TOKEN_AAJDEKHTEHAI` |
-| Main Waha Tha | `IG_TOKEN_MAINWAHATHA` |
-| You'd Last a Day | `IG_TOKEN_YOUDLASTADAY` |
-| It Depends Ok? | `IG_TOKEN_ITDEPENDSOK` |
-| richereventually | `IG_TOKEN_RICHEREVENTUALLY` |
+1. Check that each account is a Creator or Business account.
+2. At https://developers.facebook.com/apps create an app with only the **Manage messaging & content on Instagram** use case.
+3. Open **Use cases > Customize > API setup with Unified login** and connect a business portfolio (free).
+4. Allow `instagram_basic`, `instagram_content_publish` and `instagram_manage_insights`, plus any Meta marks as required.
+5. Under **Generate access tokens**, choose **Add account** and invite the Instagram account as a tester. Accept it on instagram.com under **Settings > Website permissions > Apps and websites > Tester invites**.
+6. Generate the token and save it as a secret. Meta shows it only once.
+
+A key that covers several accounts can be saved once as `IG_TOKEN`. Otherwise use one per account: `IG_TOKEN_AAJDEKHTEHAI`, `IG_TOKEN_MAINWAHATHA`, `IG_TOKEN_YOUDLASTADAY`, `IG_TOKEN_ITDEPENDSOK`, `IG_TOKEN_RICHEREVENTUALLY`.
 
 These are your own accounts, so you don't need Meta's App Review.
 
@@ -39,8 +36,8 @@ These are your own accounts, so you don't need Meta's App Review.
    Google warns that the app isn't verified. It's your own app, so choose **Advanced** and continue.
 7. Click **Exchange authorization code for tokens** and save the refresh token as a secret. Repeat for each channel: `YT_REFRESH_AAJDEKHTEHAI`, `YT_REFRESH_MAINWAHATHA`, `YT_REFRESH_YOUDLASTADAY`, `YT_REFRESH_ITDEPENDSOK`, `YT_REFRESH_RICHEREVENTUALLY`.
 
-### 4. Automatic token renewal
-Instagram tokens last 60 days. To renew them automatically, make a fine-grained GitHub token for this repository only, with **Secrets: Read and write**, and save it as `ADMIN_TOKEN`. When that token itself expires, make a new one.
+### 4. Key check
+Every Monday the program checks the Instagram keys and opens an issue if one has stopped working or expires within 20 days. Keys from older Meta apps are renewed automatically if you also save a fine-grained GitHub token with **Secrets: Read and write** as `ADMIN_TOKEN`.
 
 ### 5. Test
 Open **Actions > Check accounts > Run workflow**. Each connected account should say OK. Nothing is posted. Accounts you skip are ignored.

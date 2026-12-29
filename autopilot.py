@@ -6,7 +6,7 @@
   python autopilot.py approve POST_ID       approve a queued post
   python autopilot.py publish [--dry-run]   post whatever is due
   python autopilot.py metrics               save views, shares and watch time
-  python autopilot.py refresh               renew the 60-day Instagram tokens
+  python autopilot.py refresh               check the Instagram keys and renew older ones
 
 Standard library only. Tokens come from environment variables and are never printed.
 """
@@ -15,7 +15,9 @@ import urllib.error, urllib.parse, urllib.request
 from zoneinfo import ZoneInfo
 
 ROOT = pathlib.Path(os.environ.get("AUTOPILOT_ROOT") or pathlib.Path(__file__).resolve().parent)
-IG = os.environ.get("IG_BASE", "https://graph.instagram.com")
+# Meta apps made since late October 2026 use "Unified login" (graph.facebook.com). Older apps' keys start with IG.
+IG_NEW = os.environ.get("IG_BASE", "https://graph.facebook.com")
+IG_OLD = os.environ.get("IG_BASE", "https://graph.instagram.com")
 GOOGLE = os.environ.get("GOOGLE_BASE", "https://www.googleapis.com")
 OAUTH = os.environ.get("OAUTH_BASE", "https://oauth2.googleapis.com")
 ANALYTICS = os.environ.get("ANALYTICS_BASE", "https://youtubeanalytics.googleapis.com")
@@ -132,29 +134,51 @@ def media_url(name):
 
 
 # ---------- Instagram ----------
+def ig_token(channel):
+    """A channel's own key, or the shared IG_TOKEN key that covers several accounts."""
+    own = secret("IG_TOKEN", channel)
+    return own if own[1] else (own[0], secret("IG_TOKEN")[1])
+
+
+def ig_is_old(token):
+    return token.startswith("IG")
+
+
 def ig_call(method, path, token, params=None):
-    url = f"{IG}/{config()['instagram_api_version']}/{path}"
+    url = f"{IG_OLD if ig_is_old(token) else IG_NEW}/{config()['instagram_api_version']}/{path}"
     auth = {"Authorization": f"Bearer {token}"}
     if method == "GET":
         return http("GET", url + "?" + urllib.parse.urlencode(params or {}), headers=auth)
     return http(method, url, data=params or {}, headers=auth)
 
 
-def ig_account(channel):
-    name, token = secret("IG_TOKEN", channel)
-    if not token:
-        raise ApiError(f"secret {name} is missing")
-    me = ig_call("GET", "me", token, {"fields": "user_id,username"})
-    me = me["data"][0] if isinstance(me.get("data"), list) else me
-    return token, str(me["user_id"]), me["username"]
+def ig_accounts(token):
+    """Every Instagram account this key can use, as {username: id}."""
+    if ig_is_old(token):
+        me = ig_call("GET", "me", token, {"fields": "user_id,username"})
+        me = me["data"][0] if isinstance(me.get("data"), list) else me
+        return {me["username"].lower(): str(me["user_id"])}
+    rows = ig_call("GET", "me/assigned_instagram_accounts", token, {"fields": "id,username", "limit": "50"}).get("data", [])
+    return {row["username"].lower(): str(row["id"]) for row in rows if row.get("username")}
 
 
 def ig_verified(channel):
-    expected = config()["channels"][channel]["instagram"].lstrip("@").lower()
-    token, user, username = ig_account(channel)
-    if username.lower() != expected:
-        raise ApiError(f"this token belongs to @{username}, but config.json says @{expected or '(blank)'}; nothing was posted")
-    return token, user
+    """Returns the key and account id, but only if the key really covers this channel's handle."""
+    info = config()["channels"][channel]
+    expected = info["instagram"].lstrip("@").lower()
+    name, token = ig_token(channel)
+    if not token:
+        raise ApiError(f"secret {name} is missing")
+    if not expected:
+        raise ApiError("the Instagram handle in config.json is blank; nothing was posted")
+    if info.get("instagram_id"):  # for keys that can post but can't list their accounts
+        found = {ig_call("GET", info["instagram_id"], token, {"fields": "username"})["username"].lower(): str(info["instagram_id"])}
+    else:
+        found = ig_accounts(token)
+    if expected not in found:
+        covers = ", ".join("@" + n for n in sorted(found)) or "no accounts"
+        raise ApiError(f"this key covers {covers}, not @{expected}; nothing was posted")
+    return token, found[expected]
 
 
 def ig_container(post, token, user):
@@ -447,40 +471,66 @@ def cmd_add(args):
 def cmd_check(_args):
     failed = 0
     for channel, info in config()["channels"].items():
-        for platform, connect, name in (("instagram", ig_account, secret("IG_TOKEN", channel)), ("youtube", yt_account, secret("YT_REFRESH", channel))):
-            if not name[1]:
-                print(f"--    {channel:17} {platform:10} not connected ({name[0]} is empty)")
-                continue
+        name, token = ig_token(channel)
+        if not token:
+            print(f"--    {channel:17} instagram  not connected ({name} is empty)")
+        elif not info["instagram"]:
+            print(f"--    {channel:17} instagram  skipped (no handle in config.json)")
+        else:
             try:
-                result = connect(channel)
-                handle = result[2] if platform == "instagram" else result[1]
-                right = handle.lower() == info[platform].lstrip("@").lower()
-                failed += not right
-                print(f"{'OK   ' if right else 'FIX  '} {channel:17} {platform:10} connected to @{handle}" + ("" if right else f", but config.json says @{info[platform] or '(blank)'}"))
+                ig_verified(channel)
+                print(f"OK    {channel:17} instagram  connected to @{info['instagram']}")
             except (ApiError, KeyError) as error:
                 failed += 1
-                print(f"FIX   {channel:17} {platform:10} {error}")
+                print(f"FIX   {channel:17} instagram  {error}")
+        name, token = secret("YT_REFRESH", channel)
+        if not token:
+            print(f"--    {channel:17} youtube    not connected ({name} is empty)")
+            continue
+        try:
+            handle = yt_account(channel)[1]
+            right = handle.lower() == info["youtube"].lstrip("@").lower()
+            failed += not right
+            print(f"{'OK   ' if right else 'FIX  '} {channel:17} youtube    connected to @{handle}" + ("" if right else f", but config.json says @{info['youtube'] or '(blank)'}"))
+        except (ApiError, KeyError) as error:
+            failed += 1
+            print(f"FIX   {channel:17} youtube    {error}")
     return 1 if failed else 0
 
 
 def cmd_refresh(_args):
     failed = 0
-    for channel in config()["channels"]:
+    keys = {}
+    for channel in ["", *config()["channels"]]:
         name, token = secret("IG_TOKEN", channel)
-        if not token:
-            continue
+        if token:
+            keys[name] = token
+    for name, token in keys.items():
         try:
-            reply = http("GET", f"{IG}/refresh_access_token?" + urllib.parse.urlencode({"grant_type": "ig_refresh_token", "access_token": token}))
-            fresh, days = reply["access_token"], int(reply.get("expires_in", 0)) // 86400
-            print(f"::add-mask::{fresh}")
-            done = subprocess.run(["gh", "secret", "set", name, "--repo", repo_name()], input=fresh, text=True, capture_output=True,
-                                  env={**os.environ, "GH_TOKEN": os.environ.get("ADMIN_TOKEN", "")})
-            if done.returncode:
-                raise ApiError("renewed, but GitHub wouldn't save it. Check the ADMIN_TOKEN secret")
-            print(f"{channel}: renewed for {days} days")
+            if ig_is_old(token):
+                reply = http("GET", f"{IG_OLD}/refresh_access_token?" + urllib.parse.urlencode({"grant_type": "ig_refresh_token", "access_token": token}))
+                fresh, days = reply["access_token"], int(reply.get("expires_in", 0)) // 86400
+                print(f"::add-mask::{fresh}")
+                done = subprocess.run(["gh", "secret", "set", name, "--repo", repo_name()], input=fresh, text=True, capture_output=True,
+                                      env={**os.environ, "GH_TOKEN": os.environ.get("ADMIN_TOKEN", "")})
+                if done.returncode:
+                    raise ApiError("renewed, but GitHub wouldn't save it. Check the ADMIN_TOKEN secret")
+                print(f"{name}: renewed for {days} days")
+                continue
+            data = ig_call("GET", "debug_token", token, {"input_token": token})["data"]
+            if not data.get("is_valid"):
+                raise ApiError("this key no longer works. Make a new one in the Meta app and save it over the old secret")
+            ends = [t for t in (data.get("expires_at"), data.get("data_access_expires_at")) if t]
+            if not ends:
+                print(f"{name}: doesn't expire")
+                continue
+            days = int((min(ends) - now().timestamp()) // 86400)
+            if days < 20:
+                raise ApiError(f"this key expires in {days} days. Make a new one in the Meta app and save it over the old secret")
+            print(f"{name}: good for {days} more days")
         except (ApiError, KeyError) as error:
             failed += 1
-            print(f"PROBLEM {channel}: {error}")
+            print(f"PROBLEM {name}: {error}")
     return 1 if failed else 0
 
 
@@ -489,7 +539,7 @@ IG_METRICS = ["views", "reach", "likes", "comments", "shares", "saved", "ig_reel
 
 
 def ig_numbers(channel, media):
-    _, token = secret("IG_TOKEN", channel)
+    _, token = ig_token(channel)
     out = {}
     try:
         rows = ig_call("GET", f"{media}/insights", token, {"metric": ",".join(IG_METRICS)})["data"]

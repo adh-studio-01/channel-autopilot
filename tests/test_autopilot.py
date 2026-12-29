@@ -18,6 +18,9 @@ class Fake(BaseHTTPRequestHandler):
         w, u = self.server.world, urllib.parse.urlparse(self.path); q = dict(urllib.parse.parse_qsl(u.query)); p = u.path
         if p.startswith("/media/"): return self.send(b"video-bytes")
         if p.endswith("/me"): return self.send({"data": [{"user_id": "9", "username": w["ig"]}]})
+        if p.endswith("/assigned_instagram_accounts"): return self.send({"data": [{"id": "7", "username": "another"}, {"id": "9", "username": w["ig"]}]})
+        if p.endswith("/debug_token"): return self.send({"data": {"is_valid": True, "expires_at": w["expires"]}})
+        if p.endswith("/9"): return self.send({"id": "9", "username": w["ig"]})
         if p.endswith("/9/media"): return self.send({"data": w["reels"]})
         if p.endswith("/insights"):
             if "," in q["metric"] and w["picky"]: return self.send({"error": "bad metric"}, 400)
@@ -52,7 +55,7 @@ class Autopilot(unittest.TestCase):
         cfg = json.loads((self.dir / "config.json").read_text()); cfg["channels"]["aajdekhtehai"]["youtube"] = "AajDekhteHai"; self.config(cfg)
         for name in ("queue", "state", "data"): (self.dir / name).mkdir()
         self.server = ThreadingHTTPServer(("127.0.0.1", 0), Fake)
-        self.world = self.server.world = dict(ig="aajdekhtehai", yt="aajdekhtehai", reels=[], containers=[], published=0, uploads=0, crash=False, picky=False, container="FINISHED")
+        self.world = self.server.world = dict(ig="aajdekhtehai", yt="aajdekhtehai", reels=[], containers=[], published=0, uploads=0, crash=False, picky=False, expires=0, container="FINISHED")
         threading.Thread(target=self.server.serve_forever, daemon=True).start()
         base = f"http://127.0.0.1:{self.server.server_port}"
         self.env = {**{k: v for k, v in os.environ.items() if k != "GITHUB_ACTIONS"}, "AUTOPILOT_ROOT": str(self.dir), "IG_BASE": base, "GOOGLE_BASE": base, "OAUTH_BASE": base, "ANALYTICS_BASE": base,
@@ -100,6 +103,17 @@ class Autopilot(unittest.TestCase):
 
     def test_wrong_account(self):
         self.queue(); self.world["ig"] = "someoneelse"; self.assertIn("nothing was posted", self.run_it("publish").stdout); self.assertEqual(self.world["containers"], [])
+
+    def test_one_key_for_all_and_older_keys(self):
+        self.env["IG_TOKEN"] = self.env.pop("IG_TOKEN_AAJDEKHTEHAI"); self.queue(); self.assertEqual(self.run_it("publish").returncode, 0); self.assertEqual(self.world["published"], 1)
+        self.env["IG_TOKEN_AAJDEKHTEHAI"] = "IGSECRET-old"; self.assertIn("OK    aajdekhtehai      instagram", self.run_it("check").stdout)
+
+    def test_key_that_cannot_list_accounts(self):
+        self.cfg["channels"]["aajdekhtehai"]["instagram_id"] = "9"; self.config(self.cfg); self.queue(); self.run_it("publish"); self.assertEqual(self.world["published"], 1)
+
+    def test_key_expiry_warning(self):
+        self.assertIn("doesn't expire", self.run_it("refresh").stdout)
+        self.world["expires"] = 1798700000 + 86400 * 5; done = self.run_it("refresh"); self.assertEqual(done.returncode, 1); self.assertIn("expires in", done.stdout)
 
     def test_bad_video_gives_up(self):
         self.queue(); self.world["container"] = "ERROR"
