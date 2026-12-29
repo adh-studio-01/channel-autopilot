@@ -147,6 +147,7 @@ class Autopilot(unittest.TestCase):
         rows = lambda: {r["id"]: r for r in csv.DictReader((self.dir / "data" / "posts.csv").read_text().splitlines()) if r["channel"] == "aajdekhtehai"}
         self.assertEqual(self.run_it("posts").returncode, 0); got = rows(); self.assertEqual(sorted(got), ["R1", "Y1"])
         self.assertEqual((got["R1"]["title"], got["R1"]["shares"], got["R1"]["views_24h"], got["Y1"]["type"], got["Y1"]["avg_watch_s"], got["Y1"]["shares"]), ("BITS 😭", "96", "", "Long video", "31", "4"))
+        sheet = json.loads((self.dir / "data" / "sheet.json").read_text()); self.assertEqual((len(sheet["rows"][0]), sheet["last_row"], sheet["date"]), (18, len(sheet["rows"]) + 1, "2026-12-30"))
         self.world["ytviews"] = 500; self.env["AUTOPILOT_NOW"] = "2026-12-31T20:40:00-08:00"; self.run_it("posts"); self.assertEqual((rows()["Y1"]["views"], rows()["Y1"]["views_24h"]), ("500", "300"))
 
     def test_numbers(self):

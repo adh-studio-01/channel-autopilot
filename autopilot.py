@@ -696,6 +696,27 @@ def yt_posts(channel):
                "views": stats.get("viewCount"), "likes": stats.get("likeCount"), "comments": stats.get("commentCount"), **watch.get(v["id"], {})}
 
 
+CHANNEL_NAMES = {"aajdekhtehai": "Aaj Dekhte Hai", "mainwahatha": "Main Waha Tha", "youdlastaday": "You'd Last a Day", "itdependsok": "It Depends Ok?", "richereventually": "Richer Eventually"}
+
+
+def sheet_rows(rows, checked):
+    """The same numbers laid out for the Results and Daily growth tabs of the posting calendar."""
+    zone = ZoneInfo(config().get("timezone", "America/Los_Angeles"))
+    number = lambda v: None if v in (None, "") else (float(v) if "." in str(v) else int(v))
+    local = lambda text: when(text).astimezone(zone).strftime("%Y-%m-%dT%H:%M:00")
+    out, totals = [], {name: 0 for name in CHANNEL_NAMES.values()}
+    for n, r in enumerate(rows, start=2):
+        name = CHANNEL_NAMES.get(r["channel"], r["channel"])
+        views, skip = number(r.get("views")), number(r.get("skip_rate"))
+        totals[name] = totals.get(name, 0) + (views or 0)
+        title = re.sub(r"\s*#\w+", "", r["title"]).strip() or r["title"]
+        out.append([title, name, r["platform"].replace("instagram", "Instagram").replace("youtube", "YouTube"), {"dateTime": local(r["posted"])}, views, number(r.get("views_24h")),
+                    f'=IFERROR(E{n}/AVERAGEIFS(E$2:E,B$2:B,B{n},C$2:C,C{n},P$2:P,P{n}),"")', number(r.get("shares")),
+                    f'=IF(OR(H{n}="",IF(O{n}="",E{n},O{n})=0),"",100*H{n}/IF(O{n}="",E{n},O{n}))',
+                    number(r.get("avg_watch_s")), None if skip is None else round(skip / 100, 3), number(r.get("likes")), number(r.get("comments")), number(r.get("saves")), number(r.get("reach")), r["type"], r["url"], {"dateTime": local(r["checked"])}])
+    return {"updated": checked.astimezone(zone).strftime("%Y-%m-%d %H:%M"), "date": checked.astimezone(zone).date().isoformat(), "last_row": len(out) + 1, "totals": totals, "rows": out}
+
+
 def when(text):
     return dt.datetime.fromisoformat(re.sub(r"([+-]\d\d)(\d\d)$", r"\1:\2", text.replace("Z", "+00:00")))
 
@@ -743,6 +764,9 @@ def cmd_posts(_args):
         out = csv.DictWriter(handle, ["checked", "id", "views", "shares"], extrasaction="ignore")
         out.writeheader()
         out.writerows(history + [r for r in rows if r["checked"] == checked.isoformat(timespec="minutes")])
+    sheet = sheet_rows(rows, checked)
+    body = ",\n".join(json.dumps(r, ensure_ascii=False) for r in sheet.pop("rows"))
+    (ROOT / "data" / "sheet.json").write_text(json.dumps(sheet, ensure_ascii=False)[:-1] + ', "rows": [\n' + body + "\n]}\n", encoding="utf-8")
     persist("Update every post's numbers")
     print(f"Saved numbers for {len(rows)} posts on all channels.")
     return 1 if failed else 0
