@@ -1,7 +1,7 @@
 {
   "id": "ylad-roman-toilet",
   "channel": "youdlastaday",
-  "due": "2026-12-30T14:00:00-08:00",
+  "due": "2026-12-29T12:24:44-08:00",
   "platforms": [
     "youtube"
   ],
@@ -10,7 +10,7 @@
   "caption": "Rome, around 100 AD. Good news: there's a toilet. Bad news: there are no walls.\n\nHow long would you last?\n\nArtistic reconstruction, made with AI tools.\n\n#AncientRome #RomanHistory #History #POV #Shorts",
   "short": true,
   "ai_label": true,
-  "approved": false,
+  "approved": true,
   "tags": [
     "ancient rome",
     "roman toilet",
