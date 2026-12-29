@@ -168,6 +168,18 @@ class Autopilot(unittest.TestCase):
         out = lambda *a: subprocess.check_output(["git", *a], cwd=remote, text=True).split()
         self.assertEqual(out("ls-tree", "--name-only", "media"), ["three-reel.mp4", "two-reel.mp4"]); self.assertEqual(out("rev-list", "--count", "media"), ["1"])
 
+    def test_long_film_in_pieces(self):
+        import hashlib
+        whole = hashlib.sha256(b"video-bytes" * 2).hexdigest()
+        self.queue(platforms=["youtube"], short=False, parts=["a.part00", "a.part01"], sha256="wrong"); self.assertIn("doesn't match", self.run_it("publish").stdout); self.assertEqual(self.world["uploads"], 0)
+        self.queue(id="film", platforms=["youtube"], short=False, parts=["a.part00", "a.part01"], sha256=whole); self.run_it("publish", "--only", "film"); self.assertEqual(self.world["uploads"], 1)
+        remote = self.dir.parent / (self.dir.name + "-remote.git"); subprocess.run(["git", "init", "-q", "--bare", str(remote)], check=True); self.addCleanup(shutil.rmtree, remote)
+        subprocess.run(["git", "init", "-q", "-b", "main"], cwd=self.dir, check=True); subprocess.run(["git", "remote", "add", "origin", str(remote)], cwd=self.dir, check=True)
+        (self.dir / "c.txt").write_text("hi #a"); (self.dir / "v.mp4").write_bytes(b"0123456789"); self.env["PART_BYTES"] = "4"
+        done = self.run_it("add", "--id", "long-film", "--channel", "aajdekhtehai", "--video", "v.mp4", "--due", "2027-01-05T06:30:00-08:00", "--caption-file", "c.txt", "--title", "T", "--platforms", "youtube", "--long"); self.assertEqual(done.returncode, 0, done.stderr)
+        parts = json.loads((self.dir / "queue" / "long-film.json").read_text())["parts"]
+        self.assertEqual(b"".join(subprocess.check_output(["git", "show", f"media:{n}"], cwd=remote) for n in parts), b"0123456789")
+
     def test_github_saves_progress_before_posting(self):
         remote = self.dir.parent / (self.dir.name + "-remote.git"); subprocess.run(["git", "init", "-q", "--bare", "-b", "main", str(remote)], check=True); self.addCleanup(shutil.rmtree, remote)
         self.queue(); g = lambda *a: subprocess.run(["git", *a], cwd=self.dir, check=True, capture_output=True)

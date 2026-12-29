@@ -10,7 +10,7 @@
 
 Standard library only. Tokens come from environment variables and are never printed.
 """
-import argparse, csv, datetime as dt, json, os, pathlib, re, shutil, subprocess, sys, tempfile, time
+import argparse, csv, datetime as dt, hashlib, json, os, pathlib, re, shutil, subprocess, sys, tempfile, time
 import urllib.error, urllib.parse, urllib.request
 from zoneinfo import ZoneInfo
 
@@ -131,6 +131,14 @@ def repo_name():
 def media_url(name):
     base = os.environ.get("MEDIA_BASE") or f"https://raw.githubusercontent.com/{repo_name()}/media"
     return f"{base}/{urllib.parse.quote(name)}"
+
+
+def whole_video(post):
+    """Long films are stored in pieces, because GitHub refuses files over 100 MB. Put them back together exactly."""
+    data = b"".join(http("GET", media_url(name), timeout=600, raw=True)[1] for name in post.get("parts") or [post["video"]])
+    if post.get("sha256") and hashlib.sha256(data).hexdigest() != post["sha256"]:
+        raise ApiError("the stored video doesn't match the original file; nothing was posted")
+    return data
 
 
 # ---------- Instagram ----------
@@ -267,7 +275,7 @@ def yt_publish(post, record, save, dry):
     auth, handle, title, channel_id = yt_account(post["channel"])
     if not yt_matches(post["channel"], handle, channel_id):
         raise ApiError(f"this login belongs to @{handle} ({title}), but config.json says @{expected or '(blank)'}; nothing was posted")
-    _, video = http("GET", media_url(post["video"]), timeout=600, raw=True)
+    video = whole_video(post)
     if dry:
         return {"status": "dry-run ok"}
     details = {"snippet": {"title": post["title"], "description": post.get("youtube_description") or post["caption"],
@@ -475,7 +483,14 @@ def cmd_add(args):
     with tempfile.TemporaryDirectory() as folder:
         folder = pathlib.Path(folder)
         source = video
-        if video.stat().st_size > 95_000_000:  # GitHub refuses files over 100 MB
+        limit = int(os.environ.get("PART_BYTES", 90_000_000))
+        pieces = []
+        if post["platforms"] == ["youtube"] and video.stat().st_size > limit:  # full quality, stored in pieces
+            data = video.read_bytes()
+            pieces = [data[i:i + limit] for i in range(0, len(data), limit)]
+            post["parts"] = [f"{args.id}.mp4.part{n:02d}" for n in range(len(pieces))]
+            post["sha256"] = hashlib.sha256(data).hexdigest()
+        elif video.stat().st_size > 95_000_000:  # GitHub refuses files over 100 MB
             seconds = float(subprocess.check_output(["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", str(video)]))
             rate = int(88_000_000 * 8 / seconds / 1000) - 160
             if rate < 1500:
@@ -498,11 +513,15 @@ def cmd_add(args):
         for old in posts():
             state = read(ROOT / "state" / f"{old['id']}.json", {})
             if any(state.get(p, {}).get("status") != "posted" for p in old["platforms"]):
-                waiting |= {old["video"], old.get("cover")}
+                waiting |= {old["video"], old.get("cover"), *old.get("parts", [])}
         for item in tree.iterdir():
             if item.name != ".git" and item.name not in waiting:
                 item.unlink()
-        shutil.copy(source, tree / post["video"])
+        if pieces:
+            for name, piece in zip(post["parts"], pieces):
+                (tree / name).write_bytes(piece)
+        else:
+            shutil.copy(source, tree / post["video"])
         if args.cover:
             shutil.copy(args.cover, tree / post["cover"])
         git("add", "-A", cwd=tree)
