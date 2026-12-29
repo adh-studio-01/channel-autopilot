@@ -420,10 +420,13 @@ def cmd_watch(args):
         if not due:
             return result
         print(f"Waiting for the {due.astimezone(ZoneInfo(config()['timezone'])):%H:%M} post", flush=True)
-        while now() < due:
+        actions, changed = os.environ.get("GITHUB_ACTIONS") == "true", False
+        while now() < due and not changed:
             time.sleep(min(60, max(1, (due - now()).total_seconds())))
-        if os.environ.get("GITHUB_ACTIONS") == "true":  # pick up approvals and pauses made while waiting
-            git("pull", "--rebase", "origin", os.environ.get("GITHUB_REF_NAME", "main"))
+            if actions:  # pick up approvals, pauses and new posts made while waiting
+                before = git("rev-parse", "HEAD")
+                git("pull", "--rebase", "origin", os.environ.get("GITHUB_REF_NAME", "main"))
+                changed = git("rev-parse", "HEAD") != before
         result = max(result, cmd_publish(args))
 
 
