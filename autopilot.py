@@ -400,6 +400,33 @@ def cmd_publish(args):
     return 1 if failed else 0
 
 
+def next_due(cfg, minutes):
+    """The next unposted time within reach. GitHub's timers often start late, so a run waits for posts that are close."""
+    times = []
+    for post in posts():
+        if problems(post, cfg):
+            continue
+        state, due = read(ROOT / "state" / f"{post['id']}.json", {}), dt.datetime.fromisoformat(post["due"])
+        if any(not state.get(p) for p in post["platforms"]) and 0 < (due - now()).total_seconds() <= minutes * 60:
+            times.append(due)
+    return min(times, default=None)
+
+
+def cmd_watch(args):
+    result = cmd_publish(args)
+    stop = now() + dt.timedelta(minutes=args.look_ahead)
+    while True:
+        due = next_due(config(), (stop - now()).total_seconds() / 60)
+        if not due:
+            return result
+        print(f"Waiting for the {due.astimezone(ZoneInfo(config()['timezone'])):%H:%M} post", flush=True)
+        while now() < due:
+            time.sleep(min(60, max(1, (due - now()).total_seconds())))
+        if os.environ.get("GITHUB_ACTIONS") == "true":  # pick up approvals and pauses made while waiting
+            git("pull", "--rebase", "origin", os.environ.get("GITHUB_REF_NAME", "main"))
+        result = max(result, cmd_publish(args))
+
+
 def cmd_approve(args):
     path = ROOT / "queue" / f"{args.id}.json"
     post = read(path)
@@ -650,7 +677,8 @@ def main():
     p = sub.add_parser("publish")
     p.add_argument("--dry-run", action="store_true")
     p.add_argument("--only", help="just this post id")
-    p.set_defaults(run=cmd_publish)
+    p.add_argument("--look-ahead", type=int, default=0, help="also wait for posts due within this many minutes")
+    p.set_defaults(run=lambda a: cmd_watch(a) if a.look_ahead and not a.dry_run else cmd_publish(a))
     p = sub.add_parser("approve")
     p.add_argument("id")
     p.set_defaults(run=cmd_approve)

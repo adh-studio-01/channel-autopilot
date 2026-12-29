@@ -89,6 +89,12 @@ class Autopilot(unittest.TestCase):
         self.assertEqual(self.world["published"], 0)
         self.run_it("approve", "vit"); self.run_it("publish"); self.assertEqual(self.world["published"], 1)
 
+    def test_waits_for_a_post_that_is_close(self):
+        import datetime as dt
+        self.env.pop("AUTOPILOT_NOW"); soon = (dt.datetime.now(dt.timezone.utc) + dt.timedelta(seconds=4)).isoformat()
+        self.queue(due=soon); self.assertEqual(self.run_it("publish").returncode, 0); self.assertEqual(self.world["published"], 0)
+        self.assertIn("Waiting for", self.run_it("publish", "--look-ahead", "5").stdout); self.assertEqual(self.world["published"], 1)
+
     def test_auto_mode_and_pause(self):
         self.queue(approved=False); self.cfg["channels"]["aajdekhtehai"]["mode"] = "auto"; self.cfg["paused"] = True; self.config(self.cfg)
         self.run_it("publish"); self.assertEqual(self.world["published"], 0)

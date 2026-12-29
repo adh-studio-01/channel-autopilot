@@ -55,7 +55,7 @@ If something breaks, GitHub opens an issue in the repository, and emails you if 
 
 ## Good to know
 
-- Timers run every 10 minutes and can start late, so a post may go up some minutes after its time. Over 12 hours late, it's skipped.
+- GitHub's timers often start late, so each run waits for any post due in the next 100 minutes. Changing the queue also starts a run. A post over 12 hours late is skipped.
 - Files are limited to 100 MB. Bigger videos are compressed, and very long ones are refused.
 - If a YouTube upload dies half way, it's marked `needs-check` and not repeated, so you never get a duplicate.
 - An Instagram location needs a location Page ID in `instagram_location_id`. Without one, add the location in the app.
