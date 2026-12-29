@@ -1,0 +1,6 @@
+__pycache__/
+*.mp4
+*.tmp
+problems.txt
+body.md
+.env

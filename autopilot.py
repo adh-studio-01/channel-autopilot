@@ -1,0 +1,608 @@
+#!/usr/bin/env python3
+"""Posts reels to Instagram and videos to YouTube from a queue, then collects the numbers.
+
+  python autopilot.py check                 test every account, posts nothing
+  python autopilot.py add --channel ... --video ... --due ...   queue a video
+  python autopilot.py approve POST_ID       approve a queued post
+  python autopilot.py publish [--dry-run]   post whatever is due
+  python autopilot.py metrics               save views, shares and watch time
+  python autopilot.py refresh               renew the 60-day Instagram tokens
+
+Standard library only. Tokens come from environment variables and are never printed.
+"""
+import argparse, csv, datetime as dt, json, os, pathlib, re, shutil, subprocess, sys, tempfile, time
+import urllib.error, urllib.parse, urllib.request
+from zoneinfo import ZoneInfo
+
+ROOT = pathlib.Path(os.environ.get("AUTOPILOT_ROOT") or pathlib.Path(__file__).resolve().parent)
+IG = os.environ.get("IG_BASE", "https://graph.instagram.com")
+GOOGLE = os.environ.get("GOOGLE_BASE", "https://www.googleapis.com")
+OAUTH = os.environ.get("OAUTH_BASE", "https://oauth2.googleapis.com")
+ANALYTICS = os.environ.get("ANALYTICS_BASE", "https://youtubeanalytics.googleapis.com")
+POLL_SECONDS = float(os.environ.get("POLL_SECONDS", "20"))
+POLL_TRIES = 45
+UTC = dt.timezone.utc
+
+
+class ApiError(Exception):
+    pass
+
+
+class Unsure(ApiError):
+    """The request may have gone through, so it must not be repeated blindly."""
+
+
+class Dead(ApiError):
+    """Instagram threw the upload away without publishing it, so starting over is safe."""
+
+
+class NeedsCheck(ApiError):
+    """A person has to look before anything else happens."""
+
+
+# ---------- small helpers ----------
+def now():
+    fixed = os.environ.get("AUTOPILOT_NOW")
+    return dt.datetime.fromisoformat(fixed) if fixed else dt.datetime.now(UTC)
+
+
+def config():
+    return json.loads((ROOT / "config.json").read_text(encoding="utf-8"))
+
+
+def read(path, default=None):
+    return json.loads(path.read_text(encoding="utf-8")) if path.exists() else default
+
+
+def write(path, value):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = path.with_name(path.name + ".tmp")
+    tmp.write_text(json.dumps(value, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+    tmp.replace(path)
+
+
+def secret(kind, channel=""):
+    name = f"{kind}_{channel.upper()}" if channel else kind
+    return name, os.environ.get(name, "").strip()
+
+
+def scrub(text):
+    for key, value in os.environ.items():
+        if value and len(value) > 7 and re.match(r"(IG_TOKEN|YT_|ADMIN_TOKEN|GH_TOKEN)", key):
+            text = text.replace(value, "***")
+    return re.sub(r"(access_token=|Bearer )[^&\s\"']+", r"\1***", text)
+
+
+def http(method, url, data=None, headers=None, body=None, timeout=120, raw=False):
+    headers = dict(headers or {})
+    if data is not None:
+        body = urllib.parse.urlencode(data).encode()
+        headers["Content-Type"] = "application/x-www-form-urlencoded"
+    request = urllib.request.Request(url, data=body, method=method, headers=headers)
+    try:
+        with urllib.request.urlopen(request, timeout=timeout) as reply:
+            content = reply.read()
+            return (reply.headers, content) if raw else (json.loads(content) if content else {})
+    except urllib.error.HTTPError as error:
+        detail = error.read().decode("utf-8", "replace")[:600]
+        kind = Unsure if error.code >= 500 else ApiError
+        raise kind(scrub(f"HTTP {error.code}: {detail}")) from None
+    except (urllib.error.URLError, TimeoutError, ConnectionError) as error:
+        raise Unsure(scrub(f"network problem: {error}")) from None
+
+
+def git(*args, cwd=None, check=True):
+    done = subprocess.run(["git", *args], cwd=cwd or ROOT, capture_output=True, text=True)
+    if check and done.returncode:
+        raise RuntimeError(scrub(f"git {args[0]} failed: {done.stderr.strip()[-400:]}"))
+    return done.stdout.strip()
+
+
+def persist(message):
+    """In GitHub Actions, save progress to the repo straight away so nothing is ever posted twice."""
+    if os.environ.get("GITHUB_ACTIONS") != "true":
+        return
+    git("add", "-A", "state", "data")
+    if not git("status", "--porcelain", "state", "data"):
+        return
+    git("commit", "-m", message)
+    for attempt in range(4):
+        try:
+            git("pull", "--rebase", "origin", os.environ.get("GITHUB_REF_NAME", "main"))
+            git("push", "origin", "HEAD:" + os.environ.get("GITHUB_REF_NAME", "main"))
+            return
+        except RuntimeError:
+            if attempt == 3:
+                raise
+            time.sleep(3 * (attempt + 1))
+
+
+def repo_name():
+    if os.environ.get("GITHUB_REPOSITORY"):
+        return os.environ["GITHUB_REPOSITORY"]
+    found = re.search(r"([\w.-]+/[\w.-]+?)(?:\.git)?/?$", git("remote", "get-url", "origin"))
+    if not found:
+        raise RuntimeError("can't tell which GitHub repo this is")
+    return found.group(1)
+
+
+def media_url(name):
+    base = os.environ.get("MEDIA_BASE") or f"https://raw.githubusercontent.com/{repo_name()}/media"
+    return f"{base}/{urllib.parse.quote(name)}"
+
+
+# ---------- Instagram ----------
+def ig_call(method, path, token, params=None):
+    url = f"{IG}/{config()['instagram_api_version']}/{path}"
+    auth = {"Authorization": f"Bearer {token}"}
+    if method == "GET":
+        return http("GET", url + "?" + urllib.parse.urlencode(params or {}), headers=auth)
+    return http(method, url, data=params or {}, headers=auth)
+
+
+def ig_account(channel):
+    name, token = secret("IG_TOKEN", channel)
+    if not token:
+        raise ApiError(f"secret {name} is missing")
+    me = ig_call("GET", "me", token, {"fields": "user_id,username"})
+    me = me["data"][0] if isinstance(me.get("data"), list) else me
+    return token, str(me["user_id"]), me["username"]
+
+
+def ig_verified(channel):
+    expected = config()["channels"][channel]["instagram"].lstrip("@").lower()
+    token, user, username = ig_account(channel)
+    if username.lower() != expected:
+        raise ApiError(f"this token belongs to @{username}, but config.json says @{expected or '(blank)'}; nothing was posted")
+    return token, user
+
+
+def ig_container(post, token, user):
+    fields = {"media_type": "REELS", "video_url": media_url(post["video"]), "caption": post["caption"],
+              "share_to_feed": "true", "is_ai_generated": "true" if post.get("ai_label", True) else "false"}
+    if post.get("cover"):
+        fields["cover_url"] = media_url(post["cover"])
+    elif post.get("cover_ms") is not None:
+        fields["thumb_offset"] = str(post["cover_ms"])
+    if post.get("instagram_location_id"):
+        fields["location_id"] = post["instagram_location_id"]
+    return ig_call("POST", f"{user}/media", token, fields)["id"]
+
+
+def ig_wait(container, token):
+    for _ in range(POLL_TRIES):
+        reply = ig_call("GET", container, token, {"fields": "status_code,status"})
+        if reply.get("status_code") in ("FINISHED", "PUBLISHED"):
+            return reply["status_code"]
+        if reply.get("status_code") in ("ERROR", "EXPIRED"):
+            raise Dead(f"Instagram couldn't process the video: {reply.get('status') or reply['status_code']}")
+        time.sleep(POLL_SECONDS)
+    raise ApiError("Instagram was still processing the video after 15 minutes")
+
+
+def ig_find(post, token, user):
+    recent = ig_call("GET", f"{user}/media", token, {"fields": "id,caption,permalink", "limit": "10"}).get("data", [])
+    return next((m for m in recent if (m.get("caption") or "").strip() == post["caption"].strip()), None)
+
+
+def ig_publish(post, record, save, dry):
+    token, user = ig_verified(post["channel"])
+    if record.get("status") == "publishing":  # an earlier run stopped half way: look before acting
+        found = ig_find(post, token, user)
+        if found:
+            return {"status": "posted", "id": found["id"], "url": found.get("permalink")}
+        if ig_wait(record["container"], token) == "PUBLISHED":
+            raise NeedsCheck("Instagram says this reel was published, but it isn't in the latest posts")
+        container = record["container"]
+    else:
+        container = ig_container(post, token, user)
+        ig_wait(container, token)
+    if dry:
+        return {"status": "dry-run ok"}
+    save({"status": "publishing", "container": container, "started": now().isoformat()})
+    media = ig_call("POST", f"{user}/media_publish", token, {"creation_id": container})["id"]
+    result = {"status": "posted", "id": media, "url": None}
+    try:
+        result["url"] = ig_call("GET", media, token, {"fields": "permalink"}).get("permalink")
+    except ApiError:
+        pass
+    return result
+
+
+# ---------- YouTube ----------
+def yt_access(channel):
+    values = {}
+    for field, (name, value) in {"client_id": secret("YT_CLIENT_ID"), "client_secret": secret("YT_CLIENT_SECRET"),
+                                 "refresh_token": secret("YT_REFRESH", channel)}.items():
+        if not value:
+            raise ApiError(f"secret {name} is missing")
+        values[field] = value
+    return http("POST", f"{OAUTH}/token", data={**values, "grant_type": "refresh_token"})["access_token"]
+
+
+def yt_account(channel):
+    auth = {"Authorization": f"Bearer {yt_access(channel)}"}
+    items = http("GET", f"{GOOGLE}/youtube/v3/channels?part=snippet&mine=true", headers=auth).get("items", [])
+    if not items:
+        raise ApiError("this login has no YouTube channel")
+    return auth, items[0]["snippet"].get("customUrl", "").lstrip("@"), items[0]["snippet"]["title"]
+
+
+def yt_publish(post, record, save, dry):
+    if record.get("status") == "publishing":
+        raise NeedsCheck("an earlier upload stopped half way; check YouTube Studio before trying again")
+    expected = config()["channels"][post["channel"]]["youtube"].lstrip("@").lower()
+    auth, handle, title = yt_account(post["channel"])
+    if handle.lower() != expected:
+        raise ApiError(f"this login belongs to @{handle} ({title}), but config.json says @{expected or '(blank)'}; nothing was posted")
+    _, video = http("GET", media_url(post["video"]), timeout=600, raw=True)
+    if dry:
+        return {"status": "dry-run ok"}
+    details = {"snippet": {"title": post["title"], "description": post.get("youtube_description") or post["caption"],
+                           "tags": post.get("tags", []), "categoryId": str(post.get("youtube_category", "24"))},
+               "status": {"privacyStatus": "public", "selfDeclaredMadeForKids": False,
+                          "containsSyntheticMedia": bool(post.get("ai_label", True))}}
+    save({"status": "publishing", "started": now().isoformat()})
+    try:
+        headers, _ = http("POST", f"{GOOGLE}/upload/youtube/v3/videos?uploadType=resumable&part=snippet,status",
+                          body=json.dumps(details).encode(), raw=True,
+                          headers={**auth, "Content-Type": "application/json; charset=UTF-8",
+                                   "X-Upload-Content-Type": "video/mp4", "X-Upload-Content-Length": str(len(video))})
+        session = headers["Location"]
+    except ApiError as error:  # no bytes sent yet, so this is safe to try again
+        raise ApiError(str(error)) from None
+    video_id = http("PUT", session, body=video, headers={**auth, "Content-Type": "video/mp4"}, timeout=1800)["id"]
+    result = {"status": "posted", "id": video_id, "url": f"https://youtu.be/{video_id}"}
+    if post.get("cover") and not post.get("short", True):
+        try:
+            _, image = http("GET", media_url(post["cover"]), raw=True)
+            http("POST", f"{GOOGLE}/upload/youtube/v3/thumbnails/set?videoId={video_id}", body=image,
+                 headers={**auth, "Content-Type": "image/jpeg"})
+        except ApiError as error:
+            result["note"] = f"posted, but the thumbnail failed: {error}"
+    return result
+
+
+PLATFORMS = {"instagram": ig_publish, "youtube": yt_publish}
+
+
+# ---------- queue ----------
+def posts():
+    return [read(p) for p in sorted((ROOT / "queue").glob("*.json"))]
+
+
+def problems(post, cfg):
+    bad = []
+    if post.get("channel") not in cfg["channels"]:
+        return [f"unknown channel {post.get('channel')!r}"]
+    if not re.fullmatch(r"[a-z0-9-]{3,80}", post.get("id", "")):
+        bad.append("id must be lowercase letters, numbers and dashes")
+    try:
+        if dt.datetime.fromisoformat(post["due"]).tzinfo is None:
+            bad.append("due needs a time zone")
+    except (KeyError, ValueError):
+        bad.append("due must look like 2026-12-30T20:30:00-08:00")
+    if not post.get("video"):
+        bad.append("video is missing")
+    if not post.get("platforms") or set(post["platforms"]) - set(PLATFORMS):
+        bad.append("platforms must be instagram and/or youtube")
+    if len(post.get("caption", "")) > 2200:
+        bad.append("caption is over Instagram's 2,200 characters")
+    if len(re.findall(r"#\w+", post.get("caption", ""))) > 30:
+        bad.append("caption has over 30 hashtags")
+    if "youtube" in post.get("platforms", []) and not 0 < len(post.get("title", "")) <= 100:
+        bad.append("YouTube title must be 1 to 100 characters")
+    return bad
+
+
+def posted_today(channel, platform, zone):
+    today, count = now().astimezone(zone).date(), 0
+    for path in (ROOT / "state").glob("*.json"):
+        state = read(path)
+        entry = state.get(platform, {})
+        if state.get("channel") == channel and entry.get("status") == "posted" and entry.get("at"):
+            count += dt.datetime.fromisoformat(entry["at"]).astimezone(zone).date() == today
+    return count
+
+
+def cmd_publish(args):
+    cfg, failed = config(), []
+    if cfg["paused"]:
+        print("Paused in config.json. Nothing posted.")
+        return 0
+    zone = ZoneInfo(cfg["timezone"])
+    for post in sorted(posts(), key=lambda p: p.get("due", "")):
+        if args.only and post.get("id") != args.only:
+            continue
+        bad = problems(post, cfg)
+        if bad:
+            failed.append(f"{post.get('id')}: {'; '.join(bad)}")
+            continue
+        due, channel = dt.datetime.fromisoformat(post["due"]), cfg["channels"][post["channel"]]
+        if not args.dry_run and due > now():
+            continue
+        path = ROOT / "state" / f"{post['id']}.json"
+        state = read(path, {"channel": post["channel"], "due": post["due"]})
+        for platform in post["platforms"]:
+            entry = state.get(platform, {})
+            if entry.get("status") in ("posted", "missed", "needs-check", "failed"):
+                continue
+            if channel["mode"] != "auto" and not post.get("approved") and not args.dry_run:
+                print(f"{post['id']}: due, waiting for approval")
+                continue
+
+            def save(value, platform=platform):
+                state[platform] = {**state.get(platform, {}), **value}
+                write(path, state)
+                persist(f"{post['id']}: {platform} {value['status']}")
+
+            if not args.dry_run and entry.get("status") != "publishing":
+                if (now() - due).total_seconds() > cfg["max_late_hours"] * 3600:
+                    save({"status": "missed"})
+                    failed.append(f"{post['id']}: over {cfg['max_late_hours']} hours late, so it was not posted to {platform}")
+                    continue
+                if posted_today(post["channel"], platform, zone) >= channel["max_per_day"]:
+                    print(f"{post['id']}: daily limit reached on {platform}")
+                    continue
+            try:
+                result = PLATFORMS[platform](post, entry, save, args.dry_run)
+            except (ApiError, KeyError) as error:
+                failed.append(f"{post['id']} ({platform}): {error}")
+                if args.dry_run:
+                    continue
+                current = state.get(platform, {}).get("status")
+                tries = state.get(platform, {}).get("tries", 0) + 1
+                if isinstance(error, NeedsCheck):
+                    status = "needs-check"
+                elif isinstance(error, Dead):
+                    status = "retry" if tries < 3 else "failed"
+                elif current == "publishing" and platform == "youtube":
+                    status = "needs-check" if isinstance(error, Unsure) else "retry" if tries < 3 else "failed"
+                elif current == "publishing":  # the next run looks on Instagram before doing anything
+                    status = "publishing" if tries < 6 else "needs-check"
+                else:
+                    status = "retry" if tries < 3 else "failed"
+                save({"status": status, "tries": tries, "error": str(error)})
+                continue
+            if args.dry_run:
+                print(f"{post['id']} ({platform}): ready, nothing was posted")
+            else:
+                save({**result, "at": now().isoformat(), "error": None})
+                print(f"{post['id']} ({platform}): posted {result.get('url') or result['id']}")
+    for line in failed:
+        print("PROBLEM", line)
+    if failed:
+        (ROOT / "problems.txt").write_text("\n".join("- " + f for f in failed) + "\n", encoding="utf-8")
+    return 1 if failed else 0
+
+
+def cmd_approve(args):
+    path = ROOT / "queue" / f"{args.id}.json"
+    post = read(path)
+    if not post:
+        sys.exit(f"no queued post called {args.id}")
+    write(path, {**post, "approved": True})
+    print(f"{args.id}: approved for {post['due']}")
+    return 0
+
+
+def cmd_add(args):
+    """Queue a video. Videos live on a separate 'media' branch that keeps no history, so the repo stays small."""
+    cfg = config()
+    video = pathlib.Path(args.video).resolve()
+    post = {"id": args.id, "channel": args.channel, "due": args.due, "platforms": args.platforms.split(","),
+            "video": f"{args.id}.mp4", "title": args.title, "caption": pathlib.Path(args.caption_file).read_text(encoding="utf-8").strip(),
+            "short": not args.long, "ai_label": True, "approved": args.approved}
+    if args.cover:
+        post["cover"] = f"{args.id}.jpg"
+    bad = problems(post, cfg)
+    if not video.exists():
+        bad.append(f"{video} doesn't exist")
+    if (ROOT / "state" / f"{args.id}.json").exists():
+        bad.append("this id was already used")
+    if bad:
+        sys.exit("Not queued: " + "; ".join(bad))
+    with tempfile.TemporaryDirectory() as folder:
+        folder = pathlib.Path(folder)
+        source = video
+        if video.stat().st_size > 95_000_000:  # GitHub refuses files over 100 MB
+            seconds = float(subprocess.check_output(["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", str(video)]))
+            rate = int(88_000_000 * 8 / seconds / 1000) - 160
+            if rate < 1500:
+                sys.exit(f"Not queued: at {seconds/60:.0f} minutes this video would look bad under GitHub's 100 MB limit")
+            source = folder / "small.mp4"
+            subprocess.run(["ffmpeg", "-y", "-v", "error", "-i", str(video), "-c:v", "libx264", "-b:v", f"{rate}k", "-maxrate", f"{int(rate*1.3)}k",
+                            "-bufsize", f"{rate*2}k", "-preset", "medium", "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "128k",
+                            "-movflags", "+faststart", str(source)], check=True)
+        tree = folder / "media"
+        url = git("remote", "get-url", "origin")
+        tree.mkdir()
+        git("init", "-q", "-b", "media", cwd=tree)
+        git("remote", "add", "origin", url, cwd=tree)
+        lease = "--force-with-lease=media:"
+        if git("ls-remote", "origin", "refs/heads/media", cwd=tree):
+            git("fetch", "-q", "--depth", "1", "origin", "media", cwd=tree)
+            lease += git("rev-parse", "FETCH_HEAD", cwd=tree)
+            git("checkout", "-q", "FETCH_HEAD", "--", ".", cwd=tree)
+        waiting = set()
+        for old in posts():
+            state = read(ROOT / "state" / f"{old['id']}.json", {})
+            if any(state.get(p, {}).get("status") != "posted" for p in old["platforms"]):
+                waiting |= {old["video"], old.get("cover")}
+        for item in tree.iterdir():
+            if item.name != ".git" and item.name not in waiting:
+                item.unlink()
+        shutil.copy(source, tree / post["video"])
+        if args.cover:
+            shutil.copy(args.cover, tree / post["cover"])
+        git("add", "-A", cwd=tree)
+        git("-c", "user.name=autopilot", "-c", "user.email=autopilot@users.noreply.github.com", "commit", "-q", "-m", "media", cwd=tree)
+        git("push", "-q", lease, "origin", "media", cwd=tree)
+    write(ROOT / "queue" / f"{args.id}.json", post)
+    print(f"{args.id}: queued for {args.due}. Commit and push the queue folder to finish.")
+    return 0
+
+
+# ---------- accounts, tokens and numbers ----------
+def cmd_check(_args):
+    failed = 0
+    for channel, info in config()["channels"].items():
+        for platform, connect, name in (("instagram", ig_account, secret("IG_TOKEN", channel)), ("youtube", yt_account, secret("YT_REFRESH", channel))):
+            if not name[1]:
+                print(f"--    {channel:17} {platform:10} not connected ({name[0]} is empty)")
+                continue
+            try:
+                result = connect(channel)
+                handle = result[2] if platform == "instagram" else result[1]
+                right = handle.lower() == info[platform].lstrip("@").lower()
+                failed += not right
+                print(f"{'OK   ' if right else 'FIX  '} {channel:17} {platform:10} connected to @{handle}" + ("" if right else f", but config.json says @{info[platform] or '(blank)'}"))
+            except (ApiError, KeyError) as error:
+                failed += 1
+                print(f"FIX   {channel:17} {platform:10} {error}")
+    return 1 if failed else 0
+
+
+def cmd_refresh(_args):
+    failed = 0
+    for channel in config()["channels"]:
+        name, token = secret("IG_TOKEN", channel)
+        if not token:
+            continue
+        try:
+            reply = http("GET", f"{IG}/refresh_access_token?" + urllib.parse.urlencode({"grant_type": "ig_refresh_token", "access_token": token}))
+            fresh, days = reply["access_token"], int(reply.get("expires_in", 0)) // 86400
+            print(f"::add-mask::{fresh}")
+            done = subprocess.run(["gh", "secret", "set", name, "--repo", repo_name()], input=fresh, text=True, capture_output=True,
+                                  env={**os.environ, "GH_TOKEN": os.environ.get("ADMIN_TOKEN", "")})
+            if done.returncode:
+                raise ApiError("renewed, but GitHub wouldn't save it. Check the ADMIN_TOKEN secret")
+            print(f"{channel}: renewed for {days} days")
+        except (ApiError, KeyError) as error:
+            failed += 1
+            print(f"PROBLEM {channel}: {error}")
+    return 1 if failed else 0
+
+
+FIELDS = ["checked", "post", "channel", "platform", "hours_live", "views", "reach", "likes", "comments", "shares", "saves", "avg_watch_s", "skip_rate"]
+IG_METRICS = ["views", "reach", "likes", "comments", "shares", "saved", "ig_reels_avg_watch_time", "reels_skip_rate"]
+
+
+def ig_numbers(channel, media):
+    _, token = secret("IG_TOKEN", channel)
+    out = {}
+    try:
+        rows = ig_call("GET", f"{media}/insights", token, {"metric": ",".join(IG_METRICS)})["data"]
+    except ApiError:  # one unsupported metric rejects the lot, so ask one at a time
+        rows = []
+        for metric in IG_METRICS:
+            try:
+                rows += ig_call("GET", f"{media}/insights", token, {"metric": metric})["data"]
+            except ApiError:
+                pass
+        if not rows:
+            raise
+    for row in rows:
+        out[row["name"]] = row["values"][0]["value"] if row.get("values") else row.get("total_value", {}).get("value")
+    watch = out.pop("ig_reels_avg_watch_time", None)
+    return {"views": out.get("views"), "reach": out.get("reach"), "likes": out.get("likes"), "comments": out.get("comments"), "shares": out.get("shares"),
+            "saves": out.get("saved"), "skip_rate": out.get("reels_skip_rate"), "avg_watch_s": round(watch / 1000, 1) if watch is not None else None}
+
+
+def yt_numbers(channel, video):
+    auth = {"Authorization": f"Bearer {yt_access(channel)}"}
+    items = http("GET", f"{GOOGLE}/youtube/v3/videos?part=statistics&id={video}", headers=auth).get("items", [])
+    if not items:
+        raise ApiError("video not found")
+    stats = {k: int(v) for k, v in items[0]["statistics"].items()}
+    out = {"views": stats.get("viewCount"), "likes": stats.get("likeCount"), "comments": stats.get("commentCount")}
+    try:  # YouTube Analytics lags by a day or two
+        query = {"ids": "channel==MINE", "startDate": "2020-01-01", "endDate": now().date().isoformat(), "metrics": "averageViewDuration,shares", "filters": f"video=={video}"}
+        rows = http("GET", f"{ANALYTICS}/v2/reports?" + urllib.parse.urlencode(query), headers=auth).get("rows")
+        if rows:
+            out["avg_watch_s"], out["shares"] = rows[0][:2]
+    except ApiError:
+        pass
+    return out
+
+
+def cmd_metrics(_args):
+    table, failed, checked = ROOT / "data" / "metrics.csv", 0, now()
+    rows = []
+    for path in sorted((ROOT / "state").glob("*.json")):
+        state = read(path)
+        for platform, fetch in (("instagram", ig_numbers), ("youtube", yt_numbers)):
+            entry = state.get(platform, {})
+            if entry.get("status") != "posted":
+                continue
+            hours = (checked - dt.datetime.fromisoformat(entry["at"])).total_seconds() / 3600
+            if hours > 24 * 30:
+                continue
+            try:
+                numbers = fetch(state["channel"], entry["id"])
+            except (ApiError, KeyError) as error:
+                failed += 1
+                print(f"PROBLEM {path.stem} ({platform}): {error}")
+                continue
+            rows.append({"checked": checked.isoformat(timespec="minutes"), "post": path.stem, "channel": state["channel"], "platform": platform, "hours_live": round(hours, 1), **numbers})
+    new = not table.exists()
+    table.parent.mkdir(exist_ok=True)
+    with table.open("a", newline="", encoding="utf-8") as handle:
+        out = csv.DictWriter(handle, FIELDS)
+        if new:
+            out.writeheader()
+        out.writerows(rows)
+    report(table)
+    persist("Update numbers")
+    print(f"Saved numbers for {len(rows)} posts.")
+    return 1 if failed else 0
+
+
+def report(table):
+    latest = {}
+    with table.open(encoding="utf-8") as handle:
+        for row in csv.DictReader(handle):
+            latest[row["post"], row["platform"]] = row
+    lines = ["# How posts are doing", "", "Latest numbers per post. Shares per 100 is shares per 100 people reached (per 100 views on YouTube).", ""]
+    for channel in config()["channels"]:
+        mine = [r for r in latest.values() if r["channel"] == channel]
+        if not mine:
+            continue
+        for row in mine:
+            base = float(row["reach"] or row["views"] or 0)
+            row["rate"] = 100 * float(row["shares"]) / base if base and row["shares"] else None
+        mine.sort(key=lambda r: (r["rate"] is not None, r["rate"] or 0), reverse=True)
+        lines += [f"## {channel}", "", "| Post | Where | Hours live | Views | Shares per 100 | Avg watch | Skipped |", "|---|---|---|---|---|---|---|"]
+        lines += [f"| {r['post']} | {r['platform']} | {float(r['hours_live']):.0f} | {r['views']} | {'' if r['rate'] is None else round(r['rate'], 1)} | {r['avg_watch_s'] and r['avg_watch_s'] + ' s'} | {r['skip_rate']} |" for r in mine]
+        lines.append("")
+    (ROOT / "data" / "report.md").write_text("\n".join(lines), encoding="utf-8")
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    sub = parser.add_subparsers(dest="command", required=True)
+    sub.add_parser("check").set_defaults(run=cmd_check)
+    sub.add_parser("metrics").set_defaults(run=cmd_metrics)
+    sub.add_parser("refresh").set_defaults(run=cmd_refresh)
+    p = sub.add_parser("publish")
+    p.add_argument("--dry-run", action="store_true")
+    p.add_argument("--only", help="just this post id")
+    p.set_defaults(run=cmd_publish)
+    p = sub.add_parser("approve")
+    p.add_argument("id")
+    p.set_defaults(run=cmd_approve)
+    p = sub.add_parser("add")
+    for name in ("id", "channel", "video", "due", "caption-file"):
+        p.add_argument("--" + name, required=True)
+    p.add_argument("--title", default="")
+    p.add_argument("--cover")
+    p.add_argument("--platforms", default="instagram,youtube")
+    p.add_argument("--long", action="store_true", help="a normal YouTube video, not a Short")
+    p.add_argument("--approved", action="store_true")
+    p.set_defaults(run=cmd_add)
+    args = parser.parse_args()
+    sys.exit(args.run(args))
+
+
+if __name__ == "__main__":
+    main()

@@ -1,0 +1,145 @@
+"""Runs the whole system against a pretend Instagram and YouTube.  python -m unittest discover tests"""
+import csv, json, os, pathlib, shutil, subprocess, sys, tempfile, threading, unittest, urllib.parse
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+
+HERE = pathlib.Path(__file__).resolve().parent.parent
+
+
+class Fake(BaseHTTPRequestHandler):
+    def log_message(self, *a): pass
+
+    def send(self, value, code=200, headers=None):
+        body = value if isinstance(value, bytes) else json.dumps(value).encode()
+        self.send_response(code)
+        for k, v in (headers or {}).items(): self.send_header(k, v)
+        self.send_header("Content-Length", str(len(body))); self.end_headers(); self.wfile.write(body)
+
+    def do_GET(self):
+        w, u = self.server.world, urllib.parse.urlparse(self.path); q = dict(urllib.parse.parse_qsl(u.query)); p = u.path
+        if p.startswith("/media/"): return self.send(b"video-bytes")
+        if p.endswith("/me"): return self.send({"data": [{"user_id": "9", "username": w["ig"]}]})
+        if p.endswith("/9/media"): return self.send({"data": w["reels"]})
+        if p.endswith("/insights"):
+            if "," in q["metric"] and w["picky"]: return self.send({"error": "bad metric"}, 400)
+            v = {"views": 1000, "reach": 800, "shares": 96, "saved": 5, "likes": 50, "comments": 3, "ig_reels_avg_watch_time": 21500}
+            if any(m not in v for m in q["metric"].split(",")) : return self.send({"error": "unsupported"}, 400)
+            return self.send({"data": [{"name": m, "values": [{"value": v[m]}]} for m in q["metric"].split(",")]})
+        if "/C" in p: return self.send({"status_code": w["container"]})
+        if "/M" in p: return self.send({"permalink": "https://ig/M1"})
+        if p.endswith("/channels"): return self.send({"items": [{"snippet": {"customUrl": "@" + w["yt"], "title": "T"}}]})
+        if p.endswith("/videos"): return self.send({"items": [{"statistics": {"viewCount": "200", "likeCount": "9", "commentCount": "1"}}]})
+        if p.endswith("/reports"): return self.send({"rows": [[31, 4]]})
+        self.send({}, 404)
+
+    def do_POST(self):
+        w = self.server.world; body = self.rfile.read(int(self.headers.get("Content-Length", 0))); p = urllib.parse.urlparse(self.path).path
+        if p == "/token": return self.send({"access_token": "short"})
+        if p.endswith("/9/media"): w["containers"].append(dict(urllib.parse.parse_qsl(body.decode()))); return self.send({"id": f"C{len(w['containers'])}"})
+        if p.endswith("/media_publish"):
+            w["published"] += 1; w["reels"].insert(0, {"id": "M1", "caption": w["containers"][-1]["caption"], "permalink": "https://ig/M1"})
+            return self.send({"error": "boom"}, 500) if w["crash"] else self.send({"id": "M1"})
+        if p.endswith("/youtube/v3/videos"): w["details"] = json.loads(body); return self.send({}, headers={"Location": f"http://127.0.0.1:{self.server.server_port}/session"})
+        self.send({})
+
+    def do_PUT(self):
+        self.rfile.read(int(self.headers.get("Content-Length", 0))); w = self.server.world; w["uploads"] += 1
+        self.send({"error": "boom"}, 500) if w["crash"] else self.send({"id": "V1"})
+
+
+class Autopilot(unittest.TestCase):
+    def setUp(self):
+        self.dir = pathlib.Path(tempfile.mkdtemp()); shutil.copy(HERE / "config.json", self.dir)
+        cfg = json.loads((self.dir / "config.json").read_text()); cfg["channels"]["aajdekhtehai"]["youtube"] = "AajDekhteHai"; self.config(cfg)
+        for name in ("queue", "state", "data"): (self.dir / name).mkdir()
+        self.server = ThreadingHTTPServer(("127.0.0.1", 0), Fake)
+        self.world = self.server.world = dict(ig="aajdekhtehai", yt="aajdekhtehai", reels=[], containers=[], published=0, uploads=0, crash=False, picky=False, container="FINISHED")
+        threading.Thread(target=self.server.serve_forever, daemon=True).start()
+        base = f"http://127.0.0.1:{self.server.server_port}"
+        self.env = {**{k: v for k, v in os.environ.items() if k != "GITHUB_ACTIONS"}, "AUTOPILOT_ROOT": str(self.dir), "IG_BASE": base, "GOOGLE_BASE": base, "OAUTH_BASE": base, "ANALYTICS_BASE": base,
+                    "MEDIA_BASE": base + "/media", "POLL_SECONDS": "0", "AUTOPILOT_NOW": "2026-12-30T20:40:00-08:00", "no_proxy": "*",
+                    "IG_TOKEN_AAJDEKHTEHAI": "SECRET-ig-token", "YT_CLIENT_ID": "SECRET-client", "YT_CLIENT_SECRET": "SECRET-secret", "YT_REFRESH_AAJDEKHTEHAI": "SECRET-refresh"}
+
+    def tearDown(self): self.server.shutdown(); self.server.server_close(); shutil.rmtree(self.dir)
+    def config(self, cfg): self.cfg = cfg; (self.dir / "config.json").write_text(json.dumps(cfg))
+
+    def queue(self, **over):
+        post = {"id": "vit", "channel": "aajdekhtehai", "due": "2026-12-30T20:30:00-08:00", "platforms": ["instagram"], "video": "vit.mp4", "title": "VIT", "caption": "Slot gaya 🥵 #VIT", "cover_ms": 1200, "approved": True, **over}
+        (self.dir / "queue" / f"{post['id']}.json").write_text(json.dumps(post))
+
+    def run_it(self, *args):
+        done = subprocess.run([sys.executable, str(HERE / "autopilot.py"), *args], env=self.env, capture_output=True, text=True, cwd=self.dir)
+        self.assertNotIn("Traceback", done.stderr); self.assertNotIn("SECRET-", done.stdout + done.stderr); return done
+
+    def state(self, platform="instagram"): return json.loads((self.dir / "state" / "vit.json").read_text())[platform]
+
+    def test_posts_once(self):
+        self.queue(platforms=["instagram", "youtube"])
+        for _ in range(3): self.assertEqual(self.run_it("publish").returncode, 0)
+        self.assertEqual((self.world["published"], self.world["uploads"]), (1, 1))
+        sent = self.world["containers"][0]
+        self.assertEqual((sent["caption"], sent["is_ai_generated"], sent["thumb_offset"]), ("Slot gaya 🥵 #VIT", "true", "1200"))
+        self.assertTrue(self.world["details"]["status"]["containsSyntheticMedia"])
+
+    def test_waits_for_time_and_approval(self):
+        self.queue(due="2026-12-31T06:30:00-08:00"); self.run_it("publish")
+        self.queue(approved=False); self.assertIn("waiting for approval", self.run_it("publish").stdout)
+        self.assertEqual(self.world["published"], 0)
+        self.run_it("approve", "vit"); self.run_it("publish"); self.assertEqual(self.world["published"], 1)
+
+    def test_auto_mode_and_pause(self):
+        self.queue(approved=False); self.cfg["channels"]["aajdekhtehai"]["mode"] = "auto"; self.cfg["paused"] = True; self.config(self.cfg)
+        self.run_it("publish"); self.assertEqual(self.world["published"], 0)
+        self.cfg["paused"] = False; self.config(self.cfg); self.run_it("publish"); self.assertEqual(self.world["published"], 1)
+
+    def test_crash_never_double_posts(self):
+        self.queue(platforms=["instagram", "youtube"]); self.world["crash"] = True; self.assertEqual(self.run_it("publish").returncode, 1)
+        self.world["crash"] = False
+        for _ in range(3): self.run_it("publish")
+        self.assertEqual((self.world["published"], self.world["uploads"]), (1, 1))
+        self.assertEqual((self.state()["status"], self.state("youtube")["status"]), ("posted", "needs-check"))
+
+    def test_wrong_account(self):
+        self.queue(); self.world["ig"] = "someoneelse"; self.assertIn("nothing was posted", self.run_it("publish").stdout); self.assertEqual(self.world["containers"], [])
+
+    def test_bad_video_gives_up(self):
+        self.queue(); self.world["container"] = "ERROR"
+        for _ in range(5): self.run_it("publish")
+        self.assertEqual((len(self.world["containers"]), self.state()["status"], self.world["published"]), (3, "failed", 0))
+
+    def test_daily_limit_and_late(self):
+        for n in range(5): self.queue(id=f"post-{n}", caption=f"c{n}")
+        self.run_it("publish"); self.assertEqual(self.world["published"], 3)
+        self.queue(id="vit", due="2026-12-29T20:30:00-08:00"); self.run_it("publish"); self.assertEqual(self.state()["status"], "missed")
+
+    def test_dry_run_posts_nothing(self):
+        self.queue(platforms=["instagram", "youtube"], due="2027-01-05T06:30:00-08:00"); done = self.run_it("publish", "--dry-run")
+        self.assertEqual((done.returncode, self.world["published"], self.world["uploads"]), (0, 0, 0)); self.assertFalse((self.dir / "state" / "vit.json").exists())
+
+    def test_numbers(self):
+        self.queue(platforms=["instagram", "youtube"]); self.run_it("publish"); self.world["picky"] = True; self.env["AUTOPILOT_NOW"] = "2026-12-31T20:40:00-08:00"
+        self.assertEqual(self.run_it("metrics").returncode, 0)
+        rows = list(csv.DictReader((self.dir / "data" / "metrics.csv").read_text().splitlines())); self.assertEqual((rows[0]["shares"], rows[0]["avg_watch_s"], rows[1]["avg_watch_s"]), ("96", "21.5", "31"))
+        self.assertIn("| 12.0 |", (self.dir / "data" / "report.md").read_text())
+
+    def test_add_keeps_media_small(self):
+        remote = self.dir.parent / (self.dir.name + "-remote.git"); subprocess.run(["git", "init", "-q", "--bare", str(remote)], check=True)
+        self.addCleanup(shutil.rmtree, remote)
+        subprocess.run(["git", "init", "-q", "-b", "main"], cwd=self.dir, check=True); subprocess.run(["git", "remote", "add", "origin", str(remote)], cwd=self.dir, check=True)
+        (self.dir / "c.txt").write_text("hi #a"); (self.dir / "v.mp4").write_bytes(b"x")
+        for n in ("one-reel", "two-reel", "three-reel"):
+            done = self.run_it("add", "--id", n, "--channel", "aajdekhtehai", "--video", "v.mp4", "--due", "2027-01-05T06:30:00-08:00", "--caption-file", "c.txt", "--title", "T")
+            self.assertEqual(done.returncode, 0, done.stderr)
+            if n == "one-reel": (self.dir / "state" / "one-reel.json").write_text(json.dumps({p: {"status": "posted"} for p in ("instagram", "youtube")}))
+        out = lambda *a: subprocess.check_output(["git", *a], cwd=remote, text=True).split()
+        self.assertEqual(out("ls-tree", "--name-only", "media"), ["three-reel.mp4", "two-reel.mp4"]); self.assertEqual(out("rev-list", "--count", "media"), ["1"])
+
+    def test_github_saves_progress_before_posting(self):
+        remote = self.dir.parent / (self.dir.name + "-remote.git"); subprocess.run(["git", "init", "-q", "--bare", "-b", "main", str(remote)], check=True); self.addCleanup(shutil.rmtree, remote)
+        self.queue(); g = lambda *a: subprocess.run(["git", *a], cwd=self.dir, check=True, capture_output=True)
+        g("init", "-q", "-b", "main"); g("config", "user.name", "a"); g("config", "user.email", "a@b"); g("remote", "add", "origin", str(remote)); g("add", "-A"); g("commit", "-qm", "x"); g("push", "-q", "origin", "main")
+        self.env.update(GITHUB_ACTIONS="true", GITHUB_REF_NAME="main"); self.assertEqual(self.run_it("publish").returncode, 0)
+        log = subprocess.check_output(["git", "log", "--format=%s", "main"], cwd=remote, text=True).splitlines()
+        self.assertEqual(log[:2], ["vit: instagram posted", "vit: instagram publishing"])
+
+
+if __name__ == "__main__": unittest.main()

@@ -1,0 +1,31 @@
+name: Check accounts
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: autopilot-check
+  cancel-in-progress: false
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      IG_TOKEN_AAJDEKHTEHAI: ${{ secrets.IG_TOKEN_AAJDEKHTEHAI }}
+      YT_REFRESH_AAJDEKHTEHAI: ${{ secrets.YT_REFRESH_AAJDEKHTEHAI }}
+      IG_TOKEN_MAINWAHATHA: ${{ secrets.IG_TOKEN_MAINWAHATHA }}
+      YT_REFRESH_MAINWAHATHA: ${{ secrets.YT_REFRESH_MAINWAHATHA }}
+      IG_TOKEN_YOUDLASTADAY: ${{ secrets.IG_TOKEN_YOUDLASTADAY }}
+      YT_REFRESH_YOUDLASTADAY: ${{ secrets.YT_REFRESH_YOUDLASTADAY }}
+      IG_TOKEN_ITDEPENDSOK: ${{ secrets.IG_TOKEN_ITDEPENDSOK }}
+      YT_REFRESH_ITDEPENDSOK: ${{ secrets.YT_REFRESH_ITDEPENDSOK }}
+      IG_TOKEN_RICHEREVENTUALLY: ${{ secrets.IG_TOKEN_RICHEREVENTUALLY }}
+      YT_REFRESH_RICHEREVENTUALLY: ${{ secrets.YT_REFRESH_RICHEREVENTUALLY }}
+      YT_CLIENT_ID: ${{ secrets.YT_CLIENT_ID }}
+      YT_CLIENT_SECRET: ${{ secrets.YT_CLIENT_SECRET }}
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          git config user.name autopilot
+          git config user.email autopilot@users.noreply.github.com
+      - run: python autopilot.py check && python autopilot.py publish --dry-run
