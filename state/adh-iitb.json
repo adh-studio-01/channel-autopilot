@@ -2,8 +2,12 @@
   "channel": "aajdekhtehai",
   "due": "2026-12-29T20:30:00-08:00",
   "instagram": {
-    "status": "publishing",
+    "status": "posted",
     "container": "18036826799708427",
-    "started": "2026-12-30T04:30:43.350704+00:00"
+    "started": "2026-12-30T04:30:43.350704+00:00",
+    "id": "17944832106409449",
+    "url": "https://www.instagram.com/reel/DhjzCf5B_M3/",
+    "at": "2026-12-30T04:30:54.166850+00:00",
+    "error": null
   }
 }
