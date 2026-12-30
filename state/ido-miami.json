@@ -11,7 +11,11 @@
     "error": null
   },
   "youtube": {
-    "status": "publishing",
-    "started": "2026-12-30T18:01:43.605664+00:00"
+    "status": "posted",
+    "started": "2026-12-30T18:01:43.605664+00:00",
+    "id": "DaADm5Vexdw",
+    "url": "https://youtu.be/DaADm5Vexdw",
+    "at": "2026-12-30T18:01:47.059903+00:00",
+    "error": null
   }
 }
