@@ -1,0 +1,35 @@
+{
+  "id": "pc-eiffel-tower",
+  "channel": "thepapercrooks",
+  "due": "2027-01-13T12:00:00-08:00",
+  "platforms": [
+    "youtube"
+  ],
+  "video": "pc-eiffel-tower.mp4",
+  "title": "The Scam So Embarrassing, the Victim Never Told Anyone",
+  "caption": "In 1925, a man with dozens of names invited a few scrap-metal dealers to a grand Paris hotel and offered them the Eiffel Tower. That's the legend of Victor Lustig. The arrest, the jailbreak and Alcatraz are on record. The tower? That's where it gets interesting.\n\n0:00 The hook\n0:46 The man with no birthday\n1:16 The money box\n1:49 A very expensive tower\n2:28 The meeting\n3:08 The fish\n3:52 The getaway\n4:13 The encore\n4:29 The printing press\n4:48 The key\n5:13 The window cleaner\n5:38 Prisoner 300\n6:00 The problem\n6:54 What to watch for\n\nSources:\nSmithsonian Magazine: https://www.smithsonianmag.com/history/man-who-sold-eiffel-tower-twice-180958370/\nThe Hustle: https://thehustle.co/originals/the-con-man-who-sold-the-eiffel-tower-twice-1\nEiffel Tower official site: https://www.toureiffel.paris/en/news/history-and-culture/who-sold-eiffel-tower\nSinister Crimes: https://sinistercrimes.com/victor-lustig/\n\nIllustrated and narrated with the help of AI tools. Scenes are artistic recreations.\n\n#truecrime #conartist #history",
+  "short": false,
+  "ai_label": true,
+  "approved": true,
+  "tags": [
+    "victor lustig",
+    "eiffel tower scam",
+    "con artist",
+    "man who sold the eiffel tower",
+    "white collar crime",
+    "true crime animated",
+    "scams",
+    "heists",
+    "history documentary",
+    "alcatraz"
+  ],
+  "youtube_category": "24",
+  "cover": "pc-eiffel-tower.jpg",
+  "parts": [
+    "pc-eiffel-tower.mp4.part00",
+    "pc-eiffel-tower.mp4.part01",
+    "pc-eiffel-tower.mp4.part02",
+    "pc-eiffel-tower.mp4.part03"
+  ],
+  "sha256": "6bfcc724200dc531e6c39708a7505eb9cb5ae0f314abadea6c696af8139a267e"
+}
