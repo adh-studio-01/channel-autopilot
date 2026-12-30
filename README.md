@@ -21,7 +21,7 @@ Meta apps made since late October 2026 use "Unified login".
 5. Under **Generate access tokens**, choose **Add account** and invite the Instagram account as a tester. Accept it on instagram.com under **Settings > Website permissions > Apps and websites > Tester invites**.
 6. Generate the token and save it as a secret. Meta shows it only once.
 
-A key that covers several accounts can be saved once as `IG_TOKEN`. Otherwise use one per account: `IG_TOKEN_AAJDEKHTEHAI`, `IG_TOKEN_MAINWAHATHA`, `IG_TOKEN_YOUDLASTADAY`, `IG_TOKEN_ITDEPENDSOK`, `IG_TOKEN_RICHEREVENTUALLY`.
+A key that covers several accounts can be saved once as `IG_TOKEN`. Otherwise use one per account: `IG_TOKEN_AAJDEKHTEHAI`, `IG_TOKEN_MAINWAHATHA`, `IG_TOKEN_YOUDLASTADAY`, `IG_TOKEN_ITDEPENDSOK`, `IG_TOKEN_RICHEREVENTUALLY`, `IG_TOKEN_THEPAPERCROOKS`.
 
 These are your own accounts, so you don't need Meta's App Review.
 
@@ -34,7 +34,7 @@ These are your own accounts, so you don't need Meta's App Review.
 6. Paste these three scopes and authorize, picking one channel:
    `https://www.googleapis.com/auth/youtube.upload https://www.googleapis.com/auth/youtube.readonly https://www.googleapis.com/auth/yt-analytics.readonly`
    Google warns that the app isn't verified. It's your own app, so choose **Advanced** and continue.
-7. Click **Exchange authorization code for tokens** and save the refresh token as a secret. Repeat for each channel: `YT_REFRESH_AAJDEKHTEHAI`, `YT_REFRESH_MAINWAHATHA`, `YT_REFRESH_YOUDLASTADAY`, `YT_REFRESH_ITDEPENDSOK`, `YT_REFRESH_RICHEREVENTUALLY`.
+7. Click **Exchange authorization code for tokens** and save the refresh token as a secret. Repeat for each channel: `YT_REFRESH_AAJDEKHTEHAI`, `YT_REFRESH_MAINWAHATHA`, `YT_REFRESH_YOUDLASTADAY`, `YT_REFRESH_ITDEPENDSOK`, `YT_REFRESH_RICHEREVENTUALLY`, `YT_REFRESH_THEPAPERCROOKS`.
 
 ### 4. Key check
 Every Monday the program checks the Instagram keys and opens an issue if one has stopped working or expires within 20 days. Keys from older Meta apps are renewed automatically if you also save a fine-grained GitHub token with **Secrets: Read and write** as `ADMIN_TOKEN`.
