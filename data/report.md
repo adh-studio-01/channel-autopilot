@@ -6,27 +6,29 @@ Latest numbers per post. Shares per 100 is shares per 100 people reached (per 10
 
 | Post | Where | Hours live | Views | Shares per 100 | Avg watch | Skipped |
 |---|---|---|---|---|---|---|
-| adh-iitb | instagram | 12 | 1986 | 0.9 | 13.1 s | 36.8 |
-| adh-iitk | instagram | 2 | 1593 | 0.0 | 9.6 s | 44.4 |
+| adh-iitk | instagram | 6 | 3195 | 3.7 | 12.4 s | 39.9 |
+| adh-iitb | instagram | 16 | 2053 | 0.9 | 13.1 s | 36.7 |
 
 ## mainwahatha
 
 | Post | Where | Hours live | Views | Shares per 100 | Avg watch | Skipped |
 |---|---|---|---|---|---|---|
-| mwt-hanuman | instagram | 12 | 76 | 0.0 | 4.5 s | 68.7 |
-| mwt-bhishma | instagram | 4 | 17 | 0.0 | 6.4 s | 66.7 |
+| mwt-hanuman | instagram | 16 | 82 | 0.0 | 4.3 s | 70.8 |
+| mwt-bhishma | instagram | 8 | 27 | 0.0 | 5.5 s | 68.4 |
 
 ## youdlastaday
 
 | Post | Where | Hours live | Views | Shares per 100 | Avg watch | Skipped |
 |---|---|---|---|---|---|---|
-| ylad-roman-toilet | youtube | 20 | 1 | 0.0 | 0 s |  |
-| ylad-inn | instagram | 17 | 453 | 0.0 | 14.6 s | 32.2 |
-| ylad-inn | youtube | 17 | 0 |  | 0 s |  |
-| ylad-pompeii | youtube | 14 | 0 |  | 0 s |  |
+| ylad-roman-toilet | youtube | 24 | 1 | 0.0 | 0 s |  |
+| ylad-inn | instagram | 20 | 503 | 0.0 | 15.3 s | 30.9 |
+| ylad-inn | youtube | 20 | 3 | 0.0 | 0 s |  |
+| ylad-pompeii | youtube | 17 | 0 |  | 0 s |  |
 
 ## itdependsok
 
 | Post | Where | Hours live | Views | Shares per 100 | Avg watch | Skipped |
 |---|---|---|---|---|---|---|
-| ido-mit | instagram | 15 | 13438 | 4.2 | 26.0 s | 31.7 |
+| ido-mit | instagram | 18 | 16257 | 4.1 | 26.2 s | 32.5 |
+| ido-miami | instagram | 2 | 357 | 0.0 | 18.2 s | 42 |
+| ido-miami | youtube | 2 | 297 | 0.0 | 0 s |  |
