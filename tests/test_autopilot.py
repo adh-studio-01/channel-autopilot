@@ -188,5 +188,14 @@ class Autopilot(unittest.TestCase):
         log = subprocess.check_output(["git", "log", "--format=%s", "main"], cwd=remote, text=True).splitlines()
         self.assertEqual(log[:2], ["vit: instagram posted", "vit: instagram publishing"])
 
+    def test_a_run_with_an_old_copy_does_not_post_again(self):
+        remote = self.dir.parent / (self.dir.name + "-remote.git"); subprocess.run(["git", "init", "-q", "--bare", "-b", "main", str(remote)], check=True); self.addCleanup(shutil.rmtree, remote)
+        self.queue(); g = lambda *a: subprocess.run(["git", *a], cwd=self.dir, check=True, capture_output=True)
+        g("init", "-q", "-b", "main"); g("config", "user.name", "a"); g("config", "user.email", "a@b"); g("remote", "add", "origin", str(remote)); g("add", "-A"); g("commit", "-qm", "x"); g("push", "-q", "origin", "main")
+        self.env.update(GITHUB_ACTIONS="true", GITHUB_REF_NAME="main"); self.assertEqual(self.run_it("publish").returncode, 0)
+        g("reset", "-q", "--hard", "HEAD~2")  # the copy a waiting run was given
+        done = self.run_it("publish", "--look-ahead", "1"); self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
+        self.assertEqual(subprocess.check_output(["git", "log", "--format=%s", "main"], cwd=remote, text=True).count("instagram posted"), 1)
+
 
 if __name__ == "__main__": unittest.main()

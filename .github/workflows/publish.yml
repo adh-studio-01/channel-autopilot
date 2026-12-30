@@ -15,7 +15,7 @@ concurrency:
 jobs:
   run:
     runs-on: ubuntu-latest
-    timeout-minutes: 150
+    timeout-minutes: 350
     env:
       IG_TOKEN: ${{ secrets.IG_TOKEN }}
       IG_TOKEN_AAJDEKHTEHAI: ${{ secrets.IG_TOKEN_AAJDEKHTEHAI }}
@@ -32,10 +32,12 @@ jobs:
       YT_CLIENT_SECRET: ${{ secrets.YT_CLIENT_SECRET }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: main  # the newest copy, not the one from when this run was queued
       - run: |
           git config user.name autopilot
           git config user.email autopilot@users.noreply.github.com
-      - run: python autopilot.py publish --look-ahead 100
+      - run: python autopilot.py publish --look-ahead 300
       - name: Tell me if something broke
         if: failure()
         env:

@@ -429,6 +429,8 @@ def next_due(cfg, minutes):
 
 
 def cmd_watch(args):
+    if os.environ.get("GITHUB_ACTIONS") == "true":  # a run that waited in line must see what the last one posted
+        git("pull", "--rebase", "origin", os.environ.get("GITHUB_REF_NAME", "main"))
     result = cmd_publish(args)
     stop = now() + dt.timedelta(minutes=args.look_ahead)
     while True:
