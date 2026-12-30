@@ -717,7 +717,7 @@ def yt_posts(channel):
                "views": stats.get("viewCount"), "likes": stats.get("likeCount"), "comments": stats.get("commentCount"), **watch.get(v["id"], {})}
 
 
-CHANNEL_NAMES = {"aajdekhtehai": "Aaj Dekhte Hai", "mainwahatha": "Main Waha Tha", "youdlastaday": "You'd Last a Day", "itdependsok": "It Depends Ok?", "richereventually": "Richer Eventually"}
+CHANNEL_NAMES = {"aajdekhtehai": "Aaj Dekhte Hai", "mainwahatha": "Main Waha Tha", "youdlastaday": "You'd Last a Day", "itdependsok": "It Depends Ok?", "richereventually": "Richer Eventually", "thepapercrooks": "The Paper Crooks"}
 
 
 def sheet_rows(rows, checked):
