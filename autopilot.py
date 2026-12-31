@@ -868,8 +868,14 @@ def cmd_growth(args):
                 show(f"{channel} yt sources", lambda: ask(metrics="views,averageViewPercentage", dimensions="insightTrafficSourceType", sort="-views"))
                 show(f"{channel} yt countries", lambda: ask(metrics="views", dimensions="country", sort="-views", maxResults="6"))
                 show(f"{channel} yt videos", lambda: ask(metrics="views,engagedViews,averageViewDuration,averageViewPercentage,subscribersGained,shares", dimensions="video", sort="-views", maxResults="20"))
+                show(f"{channel} yt shown", lambda: ask(metrics="videoThumbnailImpressions,videoThumbnailImpressionsClickRate", dimensions="video", sort="-videoThumbnailImpressions", maxResults="20"))
                 if args.deep:
-                    ids = ",".join(v["id"] for v in yt_posts(channel))
+                    found = list(yt_posts(channel))
+                    ids = ",".join(v["id"] for v in found)
+                    for v in found:
+                        if (v.get("views") or 0) >= 4:
+                            show(f"{channel} yt curve {v['id']} {v['title'][:30]!r}", lambda: [round(r[1], 2) for r in ask(metrics="audienceWatchRatio", dimensions="elapsedVideoTimeRatio", filters=f"video=={v['id']}")][::4])
+                            show(f"{channel} yt video sources {v['id']}", lambda: ask(metrics="views,averageViewDuration", dimensions="insightTrafficSourceType", filters=f"video=={v['id']}", sort="-views"))
                     show(f"{channel} yt video status", lambda: [[v["snippet"]["title"][:40], v["status"], v["contentDetails"].get("duration"), v["snippet"].get("defaultAudioLanguage"), v["snippet"].get("categoryId")] for v in http("GET", f"{GOOGLE}/youtube/v3/videos?part=snippet,status,contentDetails&id={ids}", headers=auth)["items"]])
             except (ApiError, KeyError, IndexError) as error:
                 failed += 1
