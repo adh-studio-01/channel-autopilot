@@ -623,7 +623,22 @@ def cmd_refresh(_args):
                     raise ApiError("renewed, but GitHub wouldn't save it. Check the ADMIN_TOKEN secret")
                 print(f"{name}: renewed for {days} days")
                 continue
-            data = ig_call("GET", "debug_token", token, {"input_token": token})["data"]
+            try:
+                data = ig_call("GET", "debug_token", token, {"input_token": token})["data"]
+            except ApiError:  # business keys can't look themselves up there
+                ig_call("GET", "me", token, {"fields": "id"})
+                info = {}
+                try:
+                    app = ig_call("GET", "app", token, {"fields": "id"})["id"]
+                    info = http("GET", f"{IG_NEW}/oauth/access_token_info?" + urllib.parse.urlencode({"client_id": app, "access_token": token}))
+                except (ApiError, KeyError) as error:
+                    print(f"{name}: works, but Meta didn't share the end date ({str(error)[:160]})")
+                    continue
+                left = int(info.get("expires_in") or 0)
+                if left <= 0:
+                    print(f"{name}: works, no end date given (fields: {', '.join(sorted(info))}; expires_in={info.get('expires_in')})")
+                    continue
+                data = {"is_valid": True, "expires_at": now().timestamp() + left}
             if not data.get("is_valid"):
                 raise ApiError("this key no longer works. Make a new one in the Meta app and save it over the old secret")
             ends = [t for t in (data.get("expires_at"), data.get("data_access_expires_at")) if t]
