@@ -1,0 +1,24 @@
+{
+  "id": "re-acq-not-to-them",
+  "channel": "richereventually",
+  "due": "2027-01-05T18:00:00-08:00",
+  "platforms": [
+    "instagram",
+    "youtube"
+  ],
+  "video": "re-acq-not-to-them.mp4",
+  "title": "The contract promised them 12 months. Read the next line.",
+  "caption": "Broadcom's $61 billion VMware deal made a promise about the staff, but not to them. This wording is common, and we found no sign the promise was broken. Not legal advice. Made with AI tools.\n\n#layoffs #business #vmware",
+  "short": true,
+  "ai_label": true,
+  "approved": true,
+  "tags": [
+    "layoffs",
+    "business",
+    "vmware",
+    "broadcom",
+    "merger"
+  ],
+  "youtube_category": "27",
+  "cover": "re-acq-not-to-them.jpg"
+}

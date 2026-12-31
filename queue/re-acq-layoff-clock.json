@@ -1,0 +1,24 @@
+{
+  "id": "re-acq-layoff-clock",
+  "channel": "richereventually",
+  "due": "2027-01-06T18:00:00-08:00",
+  "platforms": [
+    "instagram",
+    "youtube"
+  ],
+  "video": "re-acq-layoff-clock.mp4",
+  "title": "They were bought. 5 days later, the emails went out.",
+  "caption": "Why the first layoffs landed exactly 60 days after the notice. Based on US law. Not legal advice. Made with AI tools.\n\n#layoffs #corporate #broadcom",
+  "short": true,
+  "ai_label": true,
+  "approved": true,
+  "tags": [
+    "layoffs",
+    "corporate",
+    "broadcom",
+    "vmware",
+    "WARN act"
+  ],
+  "youtube_category": "27",
+  "cover": "re-acq-layoff-clock.jpg"
+}

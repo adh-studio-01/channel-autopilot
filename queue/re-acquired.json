@@ -1,0 +1,32 @@
+{
+  "id": "re-acquired",
+  "channel": "richereventually",
+  "due": "2027-01-05T10:00:00-08:00",
+  "platforms": [
+    "youtube"
+  ],
+  "video": "re-acquired.mp4",
+  "title": "What Happens When Your Company Is Acquired",
+  "caption": "What happens when a company is acquired, from the day staff find out to the day the promises expire, told through Broadcom's $61 billion purchase of VMware.\n\n0:00 The email\n0:52 The day you find out\n2:14 The wait\n3:21 The five days\n4:23 The promise\n5:47 The count\n7:11 The ones who stayed\n7:54 So what happens?\n\nSources: VMware and Broadcom SEC filings, US Department of Labor, MIT Sloan, NBER, The Register, Business Insider.\n\nThis video explains one deal. It is not legal or investment advice. Share prices are as of December 28, 2026. Characters are illustrations. Made with AI tools.\n\n#layoffs #business #careers",
+  "short": false,
+  "ai_label": true,
+  "approved": true,
+  "tags": [
+    "what happens when your company is acquired",
+    "company acquired",
+    "acquisition",
+    "merger",
+    "layoffs",
+    "Broadcom",
+    "VMware"
+  ],
+  "youtube_category": "27",
+  "cover": "re-acquired.jpg",
+  "parts": [
+    "re-acquired.mp4.part00",
+    "re-acquired.mp4.part01",
+    "re-acquired.mp4.part02",
+    "re-acquired.mp4.part03"
+  ],
+  "sha256": "aafb01ccad0fc8697a65bc894cf33afe03f2ab96a594f08660059007822f48c2"
+}
