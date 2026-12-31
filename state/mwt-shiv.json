@@ -2,8 +2,12 @@
   "channel": "mainwahatha",
   "due": "2026-12-30T20:30:00-08:00",
   "instagram": {
-    "status": "publishing",
+    "status": "posted",
     "container": "18103437341215234",
-    "started": "2026-12-31T04:32:13.359073+00:00"
+    "started": "2026-12-31T04:32:13.359073+00:00",
+    "id": "18125706974078794",
+    "url": "https://www.instagram.com/reel/DhmYAc6ubTo/",
+    "at": "2026-12-31T04:32:27.699242+00:00",
+    "error": null
   }
 }
