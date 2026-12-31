@@ -1,0 +1,25 @@
+{
+  "id": "mwt-eklavya-v2",
+  "channel": "mainwahatha",
+  "due": "2027-01-03T04:30:00-08:00",
+  "platforms": [
+    "instagram",
+    "youtube"
+  ],
+  "video": "mwt-eklavya-v2.mp4",
+  "title": "Eklavya: guru ne angutha kyun maanga? 🏹",
+  "caption": "Guru ne sikhaya nahi. Phir bhi, guru dakshina di.\n\nMahaan kaun tha? Guru, ya shishya? 👇\n\nUsko bhejo jisne sab kuch khud se seekha.\n\n📖 Mahabharat, Adi Parva par aadharit\nMade with AI tools.\n\n#eklavya #mahabharat #dronacharya #arjun #guru",
+  "short": true,
+  "ai_label": true,
+  "approved": true,
+  "tags": [
+    "eklavya",
+    "dronacharya",
+    "mahabharat",
+    "arjun",
+    "guru dakshina",
+    "hindi story"
+  ],
+  "youtube_category": "24",
+  "cover": "mwt-eklavya-v2.jpg"
+}
