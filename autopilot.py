@@ -243,13 +243,17 @@ def ig_publish(post, record, save, dry):
 
 # ---------- YouTube ----------
 def yt_access(channel):
+    return yt_login(channel)["access_token"]
+
+
+def yt_login(channel):
     values = {}
     for field, (name, value) in {"client_id": secret("YT_CLIENT_ID"), "client_secret": secret("YT_CLIENT_SECRET"),
                                  "refresh_token": secret("YT_REFRESH", channel)}.items():
         if not value:
             raise ApiError(f"secret {name} is missing")
         values[field] = value
-    return http("POST", f"{OAUTH}/token", data={**values, "grant_type": "refresh_token"})["access_token"]
+    return http("POST", f"{OAUTH}/token", data={**values, "grant_type": "refresh_token"})
 
 
 def yt_account(channel):
@@ -630,6 +634,18 @@ def cmd_refresh(_args):
             if days < 20:
                 raise ApiError(f"this key expires in {days} days. Make a new one in the Meta app and save it over the old secret")
             print(f"{name}: good for {days} more days")
+        except (ApiError, KeyError) as error:
+            failed += 1
+            print(f"PROBLEM {name}: {error}")
+    for channel in config()["channels"]:
+        name, token = secret("YT_REFRESH", channel)
+        if not token:
+            continue
+        try:  # Google only sends this number for logins that run out, such as an app left on "Testing"
+            left = yt_login(channel).get("refresh_token_expires_in")
+            if left:
+                raise ApiError(f"this YouTube login stops working in {int(left) // 86400} days. Publish the Google app, then make a new login")
+            print(f"{name}: works, no end date")
         except (ApiError, KeyError) as error:
             failed += 1
             print(f"PROBLEM {name}: {error}")
