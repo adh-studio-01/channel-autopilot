@@ -823,6 +823,70 @@ def cmd_posts(_args):
     return 1 if failed else 0
 
 
+GROWTH_FIELDS = ["date", "channel", "platform", "followers", "posts"]
+
+
+def cmd_growth(args):
+    """Followers and subscribers per account, once a day. With --deep it also prints where the views come from. Only reads."""
+    today, rows, failed = now().astimezone(ZoneInfo(config().get("timezone", "America/Los_Angeles"))).date().isoformat(), [], 0
+
+    def show(label, call):
+        if not args.deep:
+            return
+        try:
+            print("DEEP", label, json.dumps(call(), ensure_ascii=False)[:6000])
+        except (ApiError, KeyError, IndexError) as error:
+            print("DEEP", label, "not available:", str(error)[:160])
+
+    for channel in config()["channels"]:
+        if ig_token(channel)[1]:
+            try:
+                token, user = ig_verified(channel)
+                me = ig_call("GET", user, token, {"fields": "username,name,biography,website,followers_count,media_count"})
+                rows.append({"date": today, "channel": channel, "platform": "instagram", "followers": me.get("followers_count"), "posts": me.get("media_count")})
+                show(f"{channel} ig profile", lambda: {k: me.get(k) for k in ("name", "biography", "website", "followers_count", "media_count")})
+                since = int((now() - dt.timedelta(days=7)).timestamp())
+                span = {"period": "day", "metric_type": "total_value", "since": since, "until": int(now().timestamp())}
+                for metric, extra in (("reach", {"breakdown": "follow_type"}), ("views", {}), ("accounts_engaged", {}), ("profile_views", {}), ("profile_links_taps", {}), ("follows_and_unfollows", {"breakdown": "follow_type"}), ("reposts", {}), ("shares", {})):
+                    show(f"{channel} ig {metric}", lambda: ig_call("GET", f"{user}/insights", token, {"metric": metric, **span, **extra})["data"][0].get("total_value"))
+                if args.deep:
+                    for item in ig_call("GET", f"{user}/media", token, {"fields": "id,caption,comments_count", "limit": "12"}).get("data", []):
+                        for metric in ("follows", "profile_visits", "reposts", "total_interactions"):
+                            show(f"{channel} ig reel {(item.get('caption') or '')[:30]!r} {metric}", lambda: ig_call("GET", f"{item['id']}/insights", token, {"metric": metric})["data"][0]["values"][0]["value"])
+            except (ApiError, KeyError) as error:
+                failed += 1
+                print(f"PROBLEM {channel} (instagram): {error}")
+        if secret("YT_REFRESH", channel)[1]:
+            try:
+                auth = {"Authorization": f"Bearer {yt_access(channel)}"}
+                info = http("GET", f"{GOOGLE}/youtube/v3/channels?part=statistics,status,brandingSettings&mine=true", headers=auth)["items"][0]
+                rows.append({"date": today, "channel": channel, "platform": "youtube", "followers": info["statistics"].get("subscriberCount"), "posts": info["statistics"].get("videoCount")})
+                show(f"{channel} yt channel", lambda: {"statistics": info["statistics"], "status": info["status"], "about": info["brandingSettings"].get("channel", {})})
+                base = {"ids": "channel==MINE", "startDate": "2026-12-01", "endDate": today}
+                ask = lambda **q: http("GET", f"{ANALYTICS}/v2/reports?" + urllib.parse.urlencode({**base, **q}), headers=auth).get("rows")
+                show(f"{channel} yt totals", lambda: ask(metrics="views,engagedViews,averageViewDuration,averageViewPercentage,subscribersGained,shares"))
+                show(f"{channel} yt sources", lambda: ask(metrics="views,averageViewPercentage", dimensions="insightTrafficSourceType", sort="-views"))
+                show(f"{channel} yt countries", lambda: ask(metrics="views", dimensions="country", sort="-views", maxResults="6"))
+                show(f"{channel} yt videos", lambda: ask(metrics="views,engagedViews,averageViewDuration,averageViewPercentage,subscribersGained,shares", dimensions="video", sort="-views", maxResults="20"))
+                if args.deep:
+                    ids = ",".join(v["id"] for v in yt_posts(channel))
+                    show(f"{channel} yt video status", lambda: [[v["snippet"]["title"][:40], v["status"], v["contentDetails"].get("duration"), v["snippet"].get("defaultAudioLanguage"), v["snippet"].get("categoryId")] for v in http("GET", f"{GOOGLE}/youtube/v3/videos?part=snippet,status,contentDetails&id={ids}", headers=auth)["items"]])
+            except (ApiError, KeyError, IndexError) as error:
+                failed += 1
+                print(f"PROBLEM {channel} (youtube): {error}")
+    log, old = ROOT / "data" / "growth.csv", []
+    if log.exists():
+        with log.open(encoding="utf-8") as handle:
+            old = [r for r in csv.DictReader(handle) if r["date"] != today]
+    with log.open("w", newline="", encoding="utf-8") as handle:
+        out = csv.DictWriter(handle, GROWTH_FIELDS)
+        out.writeheader()
+        out.writerows(old + rows)
+    persist("Update followers and subscribers")
+    print(f"Saved followers for {len(rows)} accounts.")
+    return 1 if failed else 0
+
+
 def cmd_metrics(_args):
     table, failed, checked = ROOT / "data" / "metrics.csv", 0, now()
     rows = []
@@ -882,6 +946,9 @@ def main():
     sub.add_parser("inventory").set_defaults(run=cmd_inventory)
     sub.add_parser("posts").set_defaults(run=cmd_posts)
     sub.add_parser("metrics").set_defaults(run=cmd_metrics)
+    p = sub.add_parser("growth")
+    p.add_argument("--deep", action="store_true", help="also print where the views come from")
+    p.set_defaults(run=cmd_growth)
     sub.add_parser("refresh").set_defaults(run=cmd_refresh)
     p = sub.add_parser("publish")
     p.add_argument("--dry-run", action="store_true")
