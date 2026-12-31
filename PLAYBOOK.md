@@ -9,3 +9,20 @@ Owner's rule (29 Dec 2026): pick the video ideas yourself and make them without 
 5. Look at stills from the finished file. Audio can't be heard here, so say so.
 6. Queue with `autopilot.py add`, then commit and push `queue/`. In "approve" mode, leave it unapproved for the owner.
 7. Report in a few lines: what was made, when it posts, what the numbers said.
+
+## Every video, from 31 Dec 2026 (owner's rules)
+
+Goal: people feel smarter after watching, and send it so their friends think they're smart too.
+
+1. **Frame 1 is a finished picture.** Never a blank page, wipe or logo. The first line is a contradiction or a price someone pays.
+2. **Dopamine loop.** A new answer or turn every 3 to 5 seconds, and each answer opens the next question. The last line leads back into the first.
+3. **One aura line.** One sentence a viewer can repeat to sound smart ("Looking rich is a car. Being rich is days of cash."). It must be true and checkable.
+4. **Prompts live inside the story.** At most three, on screen for under 2 seconds, never spoken over the story, never on a dead end card:
+   - Save: right after the useful fact, naming the fact.
+   - Follow: on a joke, in the channel's own voice ("Follow. Brad won't.").
+   - Send, plus the full film: in the last 3 seconds, while the story is still moving.
+5. **Cutouts sell the full film with an open question** ("Did Brad make it?"), not just "full video on YouTube".
+6. **Interaction comes from the story.** Ask something people disagree on. No "like if", "tag 3 friends" or vote-bait, because Meta limits engagement bait.
+7. **Keywords:** the words people search go in the first caption line, on screen in the first 3 seconds, and spoken once. Same words in the YouTube title.
+8. **Hashtags:** five at most on Instagram, all specific to the video. No #reels, #explore or #viral.
+9. **No channel goes more than two days without a post.**
