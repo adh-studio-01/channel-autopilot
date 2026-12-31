@@ -6,8 +6,8 @@ Latest numbers per post. Shares per 100 is shares per 100 people reached (per 10
 
 | Post | Where | Hours live | Views | Shares per 100 | Avg watch | Skipped |
 |---|---|---|---|---|---|---|
-| adh-iitk | instagram | 20 | 4936 | 4.0 | 13.9 s | 37.8 |
-| adh-vit | instagram | 6 | 1535 | 2.3 | 14.3 s | 43.5 |
+| adh-iitk | instagram | 20 | 4955 | 3.8 | 13.9 s | 37.7 |
+| adh-vit | instagram | 6 | 1540 | 2.3 | 14.3 s | 43.4 |
 | adh-iitb | instagram | 30 | 2165 | 1.1 | 13.2 s | 37 |
 | adh-vit | youtube | 6 | 39 | 0.0 | 0 s |  |
 
@@ -32,8 +32,8 @@ Latest numbers per post. Shares per 100 is shares per 100 people reached (per 10
 
 | Post | Where | Hours live | Views | Shares per 100 | Avg watch | Skipped |
 |---|---|---|---|---|---|---|
-| ido-mit | instagram | 32 | 20026 | 4.7 | 26.5 s | 33.1 |
-| ido-miami | instagram | 16 | 1312 | 0.9 | 13.7 s | 46.1 |
+| ido-mit | instagram | 32 | 20041 | 4.7 | 26.5 s | 33.1 |
+| ido-miami | instagram | 16 | 1314 | 0.9 | 13.7 s | 46.1 |
 | ido-miami | youtube | 16 | 494 | 0.0 | 0 s |  |
 
 ## richereventually
