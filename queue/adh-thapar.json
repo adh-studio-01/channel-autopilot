@@ -11,7 +11,8 @@
   "caption": "Thapar University hostel life: kohra, MST, aur COS pe \"bas 5 minute\". 🌫️\n\nTumhara sabse zyada \"Exposed\" moment kya tha?\n\nUs dost ko bhejo jo sach mein Exposed hua tha.\n\n#thapar #tiet #patiala #thaparuniversity #hostellife",
   "short": true,
   "ai_label": true,
-  "approved": false,
+  "approved": true,
+  "youtube_description": "Thapar University hostel life: kohra, MST, aur COS pe \"bas 5 minute\". 🌫️\n\nTumhara sabse zyada \"Exposed\" moment kya tha?\n\nUs dost ko bhejo jo sach mein Exposed hua tha.\n\n#thapar #tiet #patiala #thaparuniversity #hostellife\n\nMap data © OpenStreetMap contributors",
   "tags": [
     "thapar",
     "thapar university",
@@ -20,5 +21,6 @@
     "college",
     "pov"
   ],
+  "youtube_category": "24",
   "cover": "adh-thapar.jpg"
 }
