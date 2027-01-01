@@ -26,3 +26,13 @@ Goal: people feel smarter after watching, and send it so their friends think the
 7. **Keywords:** the words people search go in the first caption line, on screen in the first 3 seconds, and spoken once. Same words in the YouTube title.
 8. **Hashtags:** five at most on Instagram, all specific to the video. No #reels, #explore or #viral.
 9. **No channel goes more than two days without a post.**
+
+## Reading retention (owner, 1 Jan 2027)
+
+- Cliff in the first 3 seconds: bad hook. Fix frame one only; the rest was never seen.
+- Falls after the hook: bad value. Something must pay off by second 5.
+- Sudden drop in the middle: one bad moment. Cut or shorten that scene.
+- Falls at the end: bad ending or ask. End inside the story and loop.
+- Good shape: about 70% left early on, then a gentle slope to 45% or more.
+- Our sources: YouTube curve (metrics log, `yt curve`); Instagram gives average watch and 3-second skip only. Aim for 40% or more watched and under 35% skipped.
+- Never open on black, eyelids or a logo.
