@@ -2,6 +2,7 @@
 
 One a day each for Aaj Dekhte Hai (Hinglish) and It Depends Ok? (English). Instagram only, 6 to 9 slides, no audio.
 
+0. **Look first.** If `posts/` already has files dated today (Los Angeles), make nothing and tell the owner today's pair is already done.
 1. **Find the story.** Search the last few days of education news. Aaj Dekhte Hai: India (colleges, NTA, CBSE, UGC, ministry, admissions, results, placements, fees, campus life). It Depends Ok?: American colleges (loans, admissions, campuses, rankings, research, campus life). Pick the one people would send to a friend: surprising, useful or arguable. Don't repeat a story from `posts/`.
 2. **Check it.** Open at least two good sources, one of them official or the original report. Write only what they say. Call a proposal a proposal and a prediction a prediction. If sources disagree or only low-quality sites carry it, pick another story. On political or policy stories, state the facts evenly and give both sides; never take one.
 3. **Never** use real people's photos or drawings, logos, photos from the web, or stories about suicide, self-harm, sexual violence, or a named private person or minor.

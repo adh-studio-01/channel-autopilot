@@ -66,4 +66,4 @@ Good examples: Manipal (never leave your umbrella on the Food Court rack), Kiror
 - A YouTube-only film gets a story teaser if you add one: make it with `news/story.py` and pass `--story FILE` to `add --long`. Always do this for new films.
 - Instagram doesn't let tools add link, poll or location stickers to stories.
 - Photo posts: `add --images a.jpg b.jpg ... --alt-file words.txt --platforms instagram`. They don't count toward the reels' daily limit. Daily education news for Aaj Dekhte Hai and It Depends Ok? follows `news/README.md`.
-- A reel's location needs a Facebook place Page ID in `--instagram-location-id`. If Instagram refuses it, the reel posts without one.
+- A reel's location needs a Facebook place Page ID in `--instagram-location-id`. Find it at facebook.com/PAGENAME/about_profile_transparency (no login), add it to `places/ids.json` and push; `data/places.json` then says if Instagram accepts it. If Instagram refuses it, the reel posts without one.
