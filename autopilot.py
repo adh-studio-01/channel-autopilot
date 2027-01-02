@@ -685,20 +685,19 @@ def cmd_add(args):
 
 # ---------- locations ----------
 def cmd_places(_args):
-    """Looks up the Instagram location IDs listed in places/find.txt and saves them in data/places.json."""
-    known = read(ROOT / "data" / "places.json", {})
-    for line in (ROOT / "places" / "find.txt").read_text(encoding="utf-8").splitlines():
-        query = line.strip()
-        if not query or known.get(query, {}).get("found"):
+    """Checks the Facebook Page IDs in places/ids.json against Instagram, without posting, and saves the answers."""
+    ids, known = read(ROOT / "places" / "ids.json", {}), read(ROOT / "data" / "places.json", {})
+    picture = next(media_url(p["images"][0]) for p in posts() if p.get("images"))
+    token, user = ig_verified(next(iter(config()["channels"])))
+    for name, place in ids.items():
+        if known.get(name, {}).get("id") == place and known[name]["works"]:
             continue
-        token = ig_token(next(iter(config()["channels"])))[1]
         try:
-            rows = http("GET", f"{IG_NEW}/{config()['instagram_api_version']}/pages/search?" + urllib.parse.urlencode({"q": query, "fields": "id,name,location,link"}),
-                        headers={"Authorization": f"Bearer {token}"}).get("data", [])
-            known[query] = {"found": [r for r in rows if r.get("location")][:6]}
+            ig_call("POST", f"{user}/media", token, {"image_url": picture, "location_id": place})
+            known[name] = {"id": place, "works": True}
         except ApiError as error:
-            known[query] = {"error": str(error)}
-        print(query, "->", json.dumps(known[query], ensure_ascii=False)[:400])
+            known[name] = {"id": place, "works": False, "error": str(error)[:200]}
+        print(name, known[name])
     write(ROOT / "data" / "places.json", known)
     return 0
 
