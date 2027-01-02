@@ -1,1 +1,26 @@
-{}
+{
+  "Ohio State University": {
+    "id": "6711658857",
+    "works": true
+  },
+  "University of Michigan": {
+    "id": "21105780752",
+    "works": true
+  },
+  "University of Georgia": {
+    "id": "21657666681",
+    "works": true
+  },
+  "University of Utah": {
+    "id": "7576735635",
+    "works": true
+  },
+  "Miranda House": {
+    "id": "107930975901334",
+    "works": true
+  },
+  "Ramjas College": {
+    "id": "213178632056712",
+    "works": true
+  }
+}
