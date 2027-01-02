@@ -1,2 +1,0 @@
-ido-location-test: Instagram refused the location, so it goes up without one: HTTP 400: {"error":{"message":"(#100) Param location_id is not a valid location page ID","code":100,"type":"OAuthException","fbtrace_id":"ARq6YM3S9hRhuAaa_hOKot9"}}
-ido-location-test (instagram): ready, nothing was posted
