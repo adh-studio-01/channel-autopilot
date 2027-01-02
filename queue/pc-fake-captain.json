@@ -1,0 +1,25 @@
+{
+  "id": "pc-fake-captain",
+  "channel": "thepapercrooks",
+  "due": "2027-01-08T17:00:00-08:00",
+  "platforms": [
+    "instagram",
+    "youtube"
+  ],
+  "video": "pc-fake-captain.mp4",
+  "title": "These Soldiers Robbed a Town. They Had No Idea.",
+  "caption": "A fake captain got real soldiers to help him rob a German town in 1906. Then he left a receipt.\n\nBe honest: would you have asked for his ID?\n\nThe true story of Wilhelm Voigt, the Captain of Köpenick. Some details vary by source. Made with AI.\n\n#thepapercrooks #captainofkopenick #wilhelmvoigt #conman #germanhistory",
+  "short": true,
+  "ai_label": true,
+  "approved": true,
+  "tags": [
+    "captain of kopenick",
+    "wilhelm voigt",
+    "con man",
+    "scam",
+    "true crime",
+    "german history"
+  ],
+  "youtube_category": "24",
+  "cover": "pc-fake-captain.jpg"
+}
