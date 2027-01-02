@@ -272,6 +272,18 @@ def yt_matches(channel, handle, channel_id):
     return bool(handle) and handle.lower() == info["youtube"].lstrip("@").lower()
 
 
+def yt_wait(video_id, auth):
+    for _ in range(POLL_TRIES):
+        items = http("GET", f"{GOOGLE}/youtube/v3/videos?part=processingDetails&id={video_id}", headers=auth).get("items", [])
+        status = items[0].get("processingDetails", {}).get("processingStatus") if items else None
+        if status == "succeeded":
+            return
+        if status in ("failed", "terminated"):
+            raise ApiError(f"YouTube's processing ended with {status!r}")
+        time.sleep(POLL_SECONDS)
+    raise ApiError("YouTube was still processing the video after 15 minutes")
+
+
 def yt_publish(post, record, save, dry):
     if record.get("status") == "publishing":
         raise NeedsCheck("an earlier upload stopped half way; check YouTube Studio before trying again")
@@ -297,12 +309,16 @@ def yt_publish(post, record, save, dry):
         raise ApiError(str(error)) from None
     video_id = http("PUT", session, body=video, headers={**auth, "Content-Type": "video/mp4"}, timeout=1800)["id"]
     result = {"status": "posted", "id": video_id, "url": f"https://youtu.be/{video_id}"}
-    if post.get("cover") and not post.get("short", True):
+    short = post.get("short", True)
+    if post.get("cover") and (not short or post.get("youtube_cover")):  # Shorts only when the post asks for it
         try:
+            if short:  # YouTube takes a Short's cover only after it has finished processing the video
+                save({**result, "at": now().isoformat()})  # it is live already, so a stopped run must not look unfinished
+                yt_wait(video_id, auth)
             _, image = http("GET", media_url(post["cover"]), raw=True)
             http("POST", f"{GOOGLE}/upload/youtube/v3/thumbnails/set?videoId={video_id}", body=image,
                  headers={**auth, "Content-Type": "image/jpeg"})
-        except ApiError as error:
+        except (ApiError, KeyError) as error:
             result["note"] = f"posted, but the thumbnail failed: {error}"
     return result
 

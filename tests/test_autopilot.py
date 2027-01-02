@@ -32,6 +32,9 @@ class Fake(BaseHTTPRequestHandler):
         if p.endswith("/channels"): return self.send({"items": [{"id": "UCtest", "snippet": {"customUrl": "@" + w["yt"], "title": "T"}, "contentDetails": {"relatedPlaylists": {"uploads": "UU"}}}]})
         if p.endswith("/playlistItems"): return self.send({"items": [{"contentDetails": {"videoId": i}} for i in ("Y1", "Y2")]})
         if p.endswith("/videos") and "snippet" in q["part"]: return self.send({"items": [{"id": i, "snippet": {"title": "Film, one", "publishedAt": "2026-12-28T14:30:00Z"}, "status": {"privacyStatus": s}, "contentDetails": {"duration": "PT8M3S"}, "statistics": {"viewCount": str(w["ytviews"]), "likeCount": "9"}} for i, s in (("Y1", "public"), ("Y2", "private"))]})
+        if p.endswith("/videos") and q["part"] == "processingDetails":
+            w["asked"] = w.get("asked", 0) + 1
+            return self.send({"items": [{"processingDetails": {"processingStatus": w.get("processing") or ("succeeded" if w["asked"] > 2 else "processing")}}]})
         if p.endswith("/videos"): return self.send({"items": [{"statistics": {"viewCount": "200", "likeCount": "9", "commentCount": "1"}}]})
         if p.endswith("/reports"): return self.send({"rows": [["Y1", 100, 31, 4]] if q.get("dimensions") else [[31, 4]]})
         self.send({}, 404)
@@ -44,6 +47,7 @@ class Fake(BaseHTTPRequestHandler):
             w["published"] += 1; w["reels"].insert(0, {"id": "M1", "caption": w["containers"][-1]["caption"], "permalink": "https://ig/M1"})
             return self.send({"error": "boom"}, 500) if w["crash"] else self.send({"id": "M1"})
         if p.endswith("/youtube/v3/videos"): w["details"] = json.loads(body); return self.send({}, headers={"Location": f"http://127.0.0.1:{self.server.server_port}/session"})
+        if p.endswith("/thumbnails/set"): w["thumbs"] = w.get("thumbs", 0) + 1; w["asked_before_thumb"] = w.get("asked", 0)
         self.send({})
 
     def do_PUT(self):
@@ -70,6 +74,21 @@ class Autopilot(unittest.TestCase):
     def queue(self, **over):
         post = {"id": "vit", "channel": "aajdekhtehai", "due": "2026-12-30T20:30:00-08:00", "platforms": ["instagram"], "video": "vit.mp4", "title": "VIT", "caption": "Slot gaya 🥵 #VIT", "cover_ms": 1200, "approved": True, **over}
         (self.dir / "queue" / f"{post['id']}.json").write_text(json.dumps(post))
+
+    def short(self, **over):
+        self.queue(platforms=["youtube"], short=True, cover="vit.jpg", **over); self.run_it("publish")
+        return json.loads((self.dir / "state" / "vit.json").read_text())["youtube"]
+
+    def test_short_cover_waits_for_processing(self):
+        entry = self.short(youtube_cover=True)
+        self.assertEqual((entry["status"], self.world.get("thumbs"), self.world["asked_before_thumb"]), ("posted", 1, 3)); self.assertNotIn("note", entry)
+
+    def test_short_cover_only_when_asked(self):
+        self.assertEqual(self.short()["status"], "posted"); self.assertIsNone(self.world.get("thumbs"))
+
+    def test_short_stays_posted_when_cover_fails(self):
+        self.world["processing"] = "failed"; entry = self.short(youtube_cover=True)
+        self.assertEqual(entry["status"], "posted"); self.assertIn("thumbnail failed", entry["note"]); self.assertEqual(self.world["uploads"], 1)
 
     def run_it(self, *args):
         done = subprocess.run([sys.executable, str(HERE / "autopilot.py"), *args], env=self.env, capture_output=True, text=True, cwd=self.dir)
