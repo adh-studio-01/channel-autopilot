@@ -2,8 +2,12 @@
   "channel": "itdependsok",
   "due": "2027-01-02T10:00:00-08:00",
   "instagram": {
-    "status": "publishing",
+    "status": "posted",
     "container": "18090078770479284",
-    "started": "2027-01-02T18:00:43.155286+00:00"
+    "started": "2027-01-02T18:00:43.155286+00:00",
+    "id": "18089147417720901",
+    "url": "https://www.instagram.com/reel/Dhs-Hl6h6rx/",
+    "at": "2027-01-02T18:00:56.849050+00:00",
+    "error": null
   }
 }
