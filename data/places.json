@@ -22,5 +22,21 @@
   "Ramjas College": {
     "id": "213178632056712",
     "works": true
+  },
+  "Manipal Institute of Technology": {
+    "id": "110232930382776",
+    "works": true
+  },
+  "Kirori Mal College": {
+    "id": "112707478740801",
+    "works": true
+  },
+  "Dyal Singh College": {
+    "id": "108634280647532",
+    "works": true
+  },
+  "Deshbandhu College": {
+    "id": "227622993925043",
+    "works": true
   }
 }
