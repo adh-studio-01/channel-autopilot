@@ -245,7 +245,13 @@ def ig_publish(post, record, save, dry):
             raise NeedsCheck("Instagram says this reel was published, but it isn't in the latest posts")
         container = record["container"]
     else:
-        container = ig_container(post, token, user)
+        try:
+            container = ig_container(post, token, user)
+        except ApiError as error:
+            if not post.get("instagram_location_id") or isinstance(error, Unsure):
+                raise
+            print(f"{post['id']}: Instagram refused the location, so it goes up without one: {error}")
+            container = ig_container({**post, "instagram_location_id": None}, token, user)
         ig_wait(container, token)
     if dry:
         return {"status": "dry-run ok"}

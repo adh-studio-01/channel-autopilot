@@ -42,6 +42,7 @@ class Fake(BaseHTTPRequestHandler):
     def do_POST(self):
         w = self.server.world; body = self.rfile.read(int(self.headers.get("Content-Length", 0))); p = urllib.parse.urlparse(self.path).path
         if p == "/token": return self.send({"access_token": "short"})
+        if p.endswith("/9/media") and w.get("bad_place") and b"location_id" in body: return self.send({"error": "INVALID_LOCATION_ID"}, 400)
         if p.endswith("/9/media"): w["containers"].append(dict(urllib.parse.parse_qsl(body.decode()))); return self.send({"id": f"C{len(w['containers'])}"})
         if p.endswith("/media_publish"):
             w["published"] += 1; w["reels"].insert(0, {"id": "M1", "caption": w["containers"][-1].get("caption", ""), "permalink": "https://ig/M1"})
@@ -123,6 +124,9 @@ class Autopilot(unittest.TestCase):
 
     def test_old_posts_get_no_story(self):
         self.queue(); self.run_it("publish"); self.stories(); self.env["AUTOPILOT_NOW"] = "2026-12-31T00:10:00-08:00"; self.run_it("publish"); self.assertIsNone(self.story())
+
+    def test_refused_location_never_blocks_a_post(self):
+        self.world["bad_place"] = True; self.queue(instagram_location_id="1"); self.assertIn("refused the location", self.run_it("publish").stdout); self.assertEqual(self.world["published"], 1)
 
     def test_photo_post(self):
         self.stories(); self.queue(video=None, images=["vit-01.jpg", "vit-02.jpg"], alt=["first", "second"]); self.run_it("publish"); self.run_it("publish")
