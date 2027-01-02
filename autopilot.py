@@ -1103,9 +1103,9 @@ def verdict(curve, seconds):
     """Names the shape of a retention curve (share still watching, start to end) and the second with the steepest fall."""
     n = len(curve)
     at = lambda share: curve[min(n - 1, max(0, int(share * n)))]
-    step, hook = max(1, round(n * .08)), min(.3, max(.05, 3 / max(seconds, 1)))
+    step, hook = max(1, round(n * .08)), min(.3, max(.05, (3 if seconds <= 180 else 30) / max(seconds, 1)))
     early, end = at(hook), at(.95)
-    first, last = int(hook * n), int(.82 * n) - step
+    first, last = int(max(hook, .12) * n), int(.82 * n) - step
     falls = [(curve[i] - curve[i + step], i) for i in range(first, max(first + 1, last))]
     fall, where = max(falls)
     second = round((where + step / 2) / n * seconds)
