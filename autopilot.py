@@ -521,34 +521,45 @@ def cmd_add(args):
             subprocess.run(["ffmpeg", "-y", "-v", "error", "-i", str(video), "-c:v", "libx264", "-b:v", f"{rate}k", "-maxrate", f"{int(rate*1.3)}k",
                             "-bufsize", f"{rate*2}k", "-preset", "medium", "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "128k",
                             "-movflags", "+faststart", str(source)], check=True)
-        tree = folder / "media"
-        url = git("remote", "get-url", "origin")
-        tree.mkdir()
-        git("init", "-q", "-b", "media", cwd=tree)
-        git("remote", "add", "origin", url, cwd=tree)
-        lease = "--force-with-lease=media:"
-        if git("ls-remote", "origin", "refs/heads/media", cwd=tree):
-            git("fetch", "-q", "--depth", "1", "origin", "media", cwd=tree)
-            lease += git("rev-parse", "FETCH_HEAD", cwd=tree)
-            git("checkout", "-q", "FETCH_HEAD", "--", ".", cwd=tree)
-        waiting = set()
-        for old in posts():
-            state = read(ROOT / "state" / f"{old['id']}.json", {})
-            if any(state.get(p, {}).get("status") != "posted" for p in old["platforms"]):
-                waiting |= {old["video"], old.get("cover"), *old.get("parts", [])}
-        for item in tree.iterdir():
-            if item.name != ".git" and item.name not in waiting:
-                item.unlink()
-        if pieces:
-            for name, piece in zip(post["parts"], pieces):
-                (tree / name).write_bytes(piece)
-        else:
-            shutil.copy(source, tree / post["video"])
-        if args.cover:
-            shutil.copy(args.cover, tree / post["cover"])
-        git("add", "-A", cwd=tree)
-        git("-c", "user.name=autopilot", "-c", "user.email=autopilot@users.noreply.github.com", "commit", "-q", "-m", "media", cwd=tree)
-        git("push", "-q", lease, "origin", "media", cwd=tree)
+        for attempt in range(6):  # another chat may upload at the same moment: start again from its version
+            tree = folder / f"media{attempt}"
+            url = git("remote", "get-url", "origin")
+            tree.mkdir()
+            git("init", "-q", "-b", "media", cwd=tree)
+            git("remote", "add", "origin", url, cwd=tree)
+            lease = "--force-with-lease=media:"
+            if git("ls-remote", "origin", "refs/heads/media", cwd=tree):
+                git("fetch", "-q", "--depth", "1", "origin", "media", cwd=tree)
+                lease += git("rev-parse", "FETCH_HEAD", cwd=tree)
+                git("checkout", "-q", "FETCH_HEAD", "--", ".", cwd=tree)
+            # Only remove files of posts we know are finished. An unknown file may be another chat's upload
+            # whose queue entry has not reached this copy yet, so it stays.
+            waiting, finished = set(), set()
+            for old in posts():
+                files = {old["video"], old.get("cover"), *old.get("parts", [])}
+                state = read(ROOT / "state" / f"{old['id']}.json", {})
+                done = all(state.get(p, {}).get("status") == "posted" for p in old["platforms"])
+                (finished if done else waiting).update(files)
+            for item in tree.iterdir():
+                if item.name != ".git" and item.name in finished - waiting:
+                    item.unlink()
+            if pieces:
+                for name, piece in zip(post["parts"], pieces):
+                    (tree / name).write_bytes(piece)
+            else:
+                shutil.copy(source, tree / post["video"])
+            if args.cover:
+                shutil.copy(args.cover, tree / post["cover"])
+            git("add", "-A", cwd=tree)
+            git("-c", "user.name=autopilot", "-c", "user.email=autopilot@users.noreply.github.com", "commit", "-q", "-m", "media", cwd=tree)
+            try:
+                git("push", "-q", lease, "origin", "media", cwd=tree)
+                break
+            except RuntimeError as error:
+                if attempt == 5 or not any(w in str(error) for w in ("stale info", "rejected", "cannot lock ref")):
+                    raise
+                print("Another chat uploaded at the same moment. Trying again.")
+                time.sleep(5 * (attempt + 1))
     write(ROOT / "queue" / f"{args.id}.json", post)
     print(f"{args.id}: queued for {args.due}. Commit and push the queue folder to finish.")
     return 0

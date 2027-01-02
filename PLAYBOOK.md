@@ -47,7 +47,7 @@ Each channel may have its own chat. The `queue/` folder here decides what posts.
 4. **Right after you queue, move, swap or approve a post,** update its row in "Calendar" in the same turn: Date, Time (PT), Channel, Video, Platform, Status, Notes. Reuse the matching "To make" row if there is one; otherwise add a row in date order and copy the formulas down. Never leave two rows for one post.
 5. **Status words:** To make, Needs your yes, Scheduled, Posted. Only the daily update sets Posted and fills "Results" and "Daily growth". Leave those alone.
 6. **If the sheet and the queue disagree, the queue is right.** Fix the sheet.
-7. **Videos and covers** go on the `media` branch. Fetch it fresh right before you push, and never overwrite another chat's push.
+7. **Videos and covers** go on the `media` branch. Fetch it fresh right before you push, and never overwrite another chat's push. `add` retries by itself if two chats upload together, and never deletes a file it doesn't recognise. Pull this repo before each `add` so you have that version.
 
 ## Insider hooks (owner, 1 Jan 2027: every reel, no exceptions)
 
