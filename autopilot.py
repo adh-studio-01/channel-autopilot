@@ -189,7 +189,25 @@ def ig_verified(channel):
     return token, found[expected]
 
 
+def ig_carousel(post, token, user):
+    """Several photos in one post. Each photo is uploaded first, then joined."""
+    words, children = post.get("alt", []), []
+    for n, name in enumerate(post["images"]):
+        fields = {"image_url": media_url(name), "is_carousel_item": "true"}
+        if n < len(words) and words[n]:
+            fields["alt_text"] = words[n][:1000]
+        children.append(ig_call("POST", f"{user}/media", token, fields)["id"])
+    for child in children:
+        ig_wait(child, token)
+    fields = {"media_type": "CAROUSEL", "children": ",".join(children), "caption": post["caption"]}
+    if post.get("instagram_location_id"):
+        fields["location_id"] = post["instagram_location_id"]
+    return ig_call("POST", f"{user}/media", token, fields)["id"]
+
+
 def ig_container(post, token, user):
+    if post.get("images"):
+        return ig_carousel(post, token, user)
     fields = {"media_type": "REELS", "video_url": media_url(post["video"]), "caption": post["caption"],
               "share_to_feed": "true", "is_ai_generated": "true" if post.get("ai_label", True) else "false"}
     if post.get("cover"):
@@ -239,6 +257,59 @@ def ig_publish(post, record, save, dry):
     except ApiError:
         pass
     return result
+
+
+STORY_TEXT_ONLY = "teaser"
+
+
+def story_kind(post, state):
+    """What goes on the Instagram story: the reel itself, a teaser picture for a YouTube film, or nothing."""
+    if post.get("images") or post.get("story") is False:
+        return None
+    if state.get("instagram", {}).get("status") == "posted":
+        return "reel", state["instagram"]
+    if "instagram" not in post["platforms"] and not post.get("short", True) and post.get("story"):
+        if state.get("youtube", {}).get("status") == "posted":
+            return STORY_TEXT_ONLY, state["youtube"]
+    return None
+
+
+def ig_story(post, state, save):
+    """Shares a fresh post on the same channel's story. It can never stop or repeat the post itself."""
+    found, entry = story_kind(post, state), state.get("story", {})
+    if not found or entry.get("status") in ("posted", "failed", "unsure", "publishing"):
+        return
+    kind, source = found
+    if not source.get("at") or (now() - dt.datetime.fromisoformat(source["at"])).total_seconds() > 2 * 3600:
+        return
+    sent = False
+    try:
+        token, user = ig_verified(post["channel"])
+        picture = post.get("story") or post.get("cover")
+        choices = [{"image_url": media_url(picture)}] if picture else []
+        if kind == "reel" and post.get("seconds", 0) <= 60:  # longer videos can't be a story, so they use the picture
+            choices.insert(0, {"video_url": media_url(post["video"])})
+        container = None
+        for n, choice in enumerate(choices):
+            try:
+                container = ig_call("POST", f"{user}/media", token, {"media_type": "STORIES", **choice})["id"]
+                ig_wait(container, token)
+                break
+            except ApiError:
+                container = None
+                if n == len(choices) - 1:
+                    raise
+        if not container:
+            return
+        save({"status": "publishing"})
+        sent = True
+        media = ig_call("POST", f"{user}/media_publish", token, {"creation_id": container})["id"]
+        save({"status": "posted", "id": media, "at": now().isoformat(), "error": None})
+        print(f"{post['id']} (story): posted")
+    except (ApiError, KeyError) as error:
+        tries = entry.get("tries", 0) + 1
+        save({"status": "unsure" if sent else "retry" if tries < 3 else "failed", "tries": tries, "error": str(error)})
+        print(f"{post['id']} (story): not shared, the post itself is fine: {error}")
 
 
 # ---------- YouTube ----------
@@ -342,7 +413,12 @@ def problems(post, cfg):
             bad.append("due needs a time zone")
     except (KeyError, ValueError):
         bad.append("due must look like 2026-12-30T20:30:00-08:00")
-    if not post.get("video"):
+    if post.get("images"):
+        if not 2 <= len(post["images"]) <= 10:
+            bad.append("a photo post needs 2 to 10 pictures")
+        if post.get("platforms") != ["instagram"]:
+            bad.append("photo posts only go to instagram")
+    elif not post.get("video"):
         bad.append("video is missing")
     if not post.get("platforms") or set(post["platforms"]) - set(PLATFORMS):
         bad.append("platforms must be instagram and/or youtube")
@@ -355,12 +431,16 @@ def problems(post, cfg):
     return bad
 
 
-def posted_today(channel, platform, zone):
+def files_of(post):
+    return {name for name in (post.get("video"), post.get("cover"), post.get("story"), *post.get("parts", []), *post.get("images", [])) if name}
+
+
+def posted_today(channel, platform, zone, kind="video"):
     today, count = now().astimezone(zone).date(), 0
     for path in (ROOT / "state").glob("*.json"):
         state = read(path)
         entry = state.get(platform, {})
-        if state.get("channel") == channel and entry.get("status") == "posted" and entry.get("at"):
+        if state.get("channel") == channel and state.get("kind", "video") == kind and entry.get("status") == "posted" and entry.get("at"):
             count += dt.datetime.fromisoformat(entry["at"]).astimezone(zone).date() == today
     return count
 
@@ -383,6 +463,8 @@ def cmd_publish(args):
             continue
         path = ROOT / "state" / f"{post['id']}.json"
         state = read(path, {"channel": post["channel"], "due": post["due"]})
+        if post.get("images"):
+            state["kind"] = "photos"  # counted apart from the reels' daily limit
         for platform in post["platforms"]:
             entry = state.get(platform, {})
             if entry.get("status") in ("posted", "missed", "needs-check", "failed"):
@@ -401,7 +483,7 @@ def cmd_publish(args):
                     save({"status": "missed"})
                     failed.append(f"{post['id']}: over {cfg['max_late_hours']} hours late, so it was not posted to {platform}")
                     continue
-                if posted_today(post["channel"], platform, zone) >= channel["max_per_day"]:
+                if posted_today(post["channel"], platform, zone, state.get("kind", "video")) >= channel["max_per_day"]:
                     print(f"{post['id']}: daily limit reached on {platform}")
                     continue
             try:
@@ -429,6 +511,12 @@ def cmd_publish(args):
             else:
                 save({**result, "at": now().isoformat(), "error": None})
                 print(f"{post['id']} ({platform}): posted {result.get('url') or result['id']}")
+        if cfg.get("stories") and not args.dry_run:
+            def save_story(value):
+                state["story"] = {**state.get("story", {}), **value}
+                write(path, state)
+                persist(f"{post['id']}: story {value['status']}")
+            ig_story(post, state, save_story)
     for line in failed:
         print("PROBLEM", line)
     if failed:
@@ -481,9 +569,12 @@ def cmd_approve(args):
 def cmd_add(args):
     """Queue a video. Videos live on a separate 'media' branch that keeps no history, so the repo stays small."""
     cfg = config()
-    video = pathlib.Path(args.video).resolve()
+    if bool(args.video) == bool(args.images):
+        sys.exit("Not queued: give either --video or --images")
+    pictures = [pathlib.Path(p).resolve() for p in args.images or []]
+    video = pathlib.Path(args.video).resolve() if args.video else None
     post = {"id": args.id, "channel": args.channel, "due": args.due, "platforms": args.platforms.split(","),
-            "video": f"{args.id}.mp4", "title": args.title, "caption": pathlib.Path(args.caption_file).read_text(encoding="utf-8").strip(),
+            **({"images": [f"{args.id}-{n:02d}.jpg" for n in range(1, len(pictures) + 1)]} if pictures else {"video": f"{args.id}.mp4"}), "title": args.title, "caption": pathlib.Path(args.caption_file).read_text(encoding="utf-8").strip(),
             "short": not args.long, "ai_label": True, "approved": args.approved}
     if args.youtube_description_file:
         post["youtube_description"] = pathlib.Path(args.youtube_description_file).read_text(encoding="utf-8").strip()
@@ -495,9 +586,19 @@ def cmd_add(args):
         post["instagram_location_id"] = args.instagram_location_id
     if args.cover:
         post["cover"] = f"{args.id}.jpg"
+    if args.story:
+        post["story"] = f"{args.id}-story.jpg"
+    if args.alt_file:
+        post["alt"] = [line.strip() for line in pathlib.Path(args.alt_file).read_text(encoding="utf-8").splitlines() if line.strip()]
     bad = problems(post, cfg)
-    if not video.exists():
-        bad.append(f"{video} doesn't exist")
+    for path in [video] if video else pictures:
+        if not path.exists():
+            bad.append(f"{path} doesn't exist")
+    if video and video.exists():
+        try:
+            post["seconds"] = round(float(subprocess.check_output(["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", str(video)], stderr=subprocess.DEVNULL)), 1)
+        except (OSError, ValueError, subprocess.CalledProcessError):
+            pass
     if (ROOT / "state" / f"{args.id}.json").exists():
         bad.append("this id was already used")
     if bad:
@@ -507,7 +608,9 @@ def cmd_add(args):
         source = video
         limit = int(os.environ.get("PART_BYTES", 90_000_000))
         pieces = []
-        if post["platforms"] == ["youtube"] and video.stat().st_size > limit:  # full quality, stored in pieces
+        if not video:
+            pass
+        elif post["platforms"] == ["youtube"] and video.stat().st_size > limit:  # full quality, stored in pieces
             data = video.read_bytes()
             pieces = [data[i:i + limit] for i in range(0, len(data), limit)]
             post["parts"] = [f"{args.id}.mp4.part{n:02d}" for n in range(len(pieces))]
@@ -536,14 +639,23 @@ def cmd_add(args):
             # whose queue entry has not reached this copy yet, so it stays.
             waiting, finished = set(), set()
             for old in posts():
-                files = {old["video"], old.get("cover"), *old.get("parts", [])}
+                files = files_of(old)
                 state = read(ROOT / "state" / f"{old['id']}.json", {})
                 done = all(state.get(p, {}).get("status") == "posted" for p in old["platforms"])
+                if done and cfg.get("stories") and state.get("story", {}).get("status", "waiting") in ("waiting", "retry", "publishing"):
+                    last = max((state[p].get("at") or "" for p in old["platforms"]), default="")
+                    done = not last or (now() - dt.datetime.fromisoformat(last)).total_seconds() > 3 * 3600  # its story may still be going up
                 (finished if done else waiting).update(files)
             for item in tree.iterdir():
                 if item.name != ".git" and item.name in finished - waiting:
                     item.unlink()
-            if pieces:
+            for name, path in zip(post.get("images", []), pictures):
+                shutil.copy(path, tree / name)
+            if args.story:
+                shutil.copy(args.story, tree / post["story"])
+            if pictures:
+                pass
+            elif pieces:
                 for name, piece in zip(post["parts"], pieces):
                     (tree / name).write_bytes(piece)
             else:
@@ -562,6 +674,26 @@ def cmd_add(args):
                 time.sleep(5 * (attempt + 1))
     write(ROOT / "queue" / f"{args.id}.json", post)
     print(f"{args.id}: queued for {args.due}. Commit and push the queue folder to finish.")
+    return 0
+
+
+# ---------- locations ----------
+def cmd_places(_args):
+    """Looks up the Instagram location IDs listed in places/find.txt and saves them in data/places.json."""
+    known = read(ROOT / "data" / "places.json", {})
+    for line in (ROOT / "places" / "find.txt").read_text(encoding="utf-8").splitlines():
+        query = line.strip()
+        if not query or known.get(query, {}).get("found"):
+            continue
+        token = ig_token(next(iter(config()["channels"])))[1]
+        try:
+            rows = http("GET", f"{IG_NEW}/{config()['instagram_api_version']}/pages/search?" + urllib.parse.urlencode({"q": query, "fields": "id,name,location,link"}),
+                        headers={"Authorization": f"Bearer {token}"}).get("data", [])
+            known[query] = {"found": [r for r in rows if r.get("location")][:6]}
+        except ApiError as error:
+            known[query] = {"error": str(error)}
+        print(query, "->", json.dumps(known[query], ensure_ascii=False)[:400])
+    write(ROOT / "data" / "places.json", known)
     return 0
 
 
@@ -982,6 +1114,7 @@ def main():
     p = sub.add_parser("growth")
     p.add_argument("--deep", action="store_true", help="also print where the views come from")
     p.set_defaults(run=cmd_growth)
+    sub.add_parser("places").set_defaults(run=cmd_places)
     sub.add_parser("refresh").set_defaults(run=cmd_refresh)
     p = sub.add_parser("publish")
     p.add_argument("--dry-run", action="store_true")
@@ -992,8 +1125,12 @@ def main():
     p.add_argument("id")
     p.set_defaults(run=cmd_approve)
     p = sub.add_parser("add")
-    for name in ("id", "channel", "video", "due", "caption-file"):
+    for name in ("id", "channel", "due", "caption-file"):
         p.add_argument("--" + name, required=True)
+    p.add_argument("--video")
+    p.add_argument("--images", nargs="+", help="a photo post: 2 to 10 JPEGs in order, Instagram only")
+    p.add_argument("--alt-file", help="one line per picture, read out to blind users")
+    p.add_argument("--story", help="a 1080x1920 JPEG teaser for a YouTube film, made with news/story.py")
     p.add_argument("--title", default="")
     p.add_argument("--cover")
     p.add_argument("--youtube-description-file", help="if it differs from the Instagram caption")

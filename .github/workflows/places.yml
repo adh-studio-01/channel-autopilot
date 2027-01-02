@@ -1,0 +1,47 @@
+name: Find locations and test photo posts
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ["places/**"]
+permissions:
+  contents: write
+concurrency:
+  group: autopilot-places
+  cancel-in-progress: false
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      IG_TOKEN: ${{ secrets.IG_TOKEN }}
+      IG_TOKEN_AAJDEKHTEHAI: ${{ secrets.IG_TOKEN_AAJDEKHTEHAI }}
+      YT_REFRESH_AAJDEKHTEHAI: ${{ secrets.YT_REFRESH_AAJDEKHTEHAI }}
+      IG_TOKEN_MAINWAHATHA: ${{ secrets.IG_TOKEN_MAINWAHATHA }}
+      YT_REFRESH_MAINWAHATHA: ${{ secrets.YT_REFRESH_MAINWAHATHA }}
+      IG_TOKEN_YOUDLASTADAY: ${{ secrets.IG_TOKEN_YOUDLASTADAY }}
+      YT_REFRESH_YOUDLASTADAY: ${{ secrets.YT_REFRESH_YOUDLASTADAY }}
+      IG_TOKEN_ITDEPENDSOK: ${{ secrets.IG_TOKEN_ITDEPENDSOK }}
+      YT_REFRESH_ITDEPENDSOK: ${{ secrets.YT_REFRESH_ITDEPENDSOK }}
+      IG_TOKEN_RICHEREVENTUALLY: ${{ secrets.IG_TOKEN_RICHEREVENTUALLY }}
+      IG_TOKEN_THEPAPERCROOKS: ${{ secrets.IG_TOKEN_THEPAPERCROOKS }}
+      IG_TOKEN_THEUNWRITTENTIMELINE: ${{ secrets.IG_TOKEN_THEUNWRITTENTIMELINE }}
+      YT_REFRESH_RICHEREVENTUALLY: ${{ secrets.YT_REFRESH_RICHEREVENTUALLY }}
+      YT_REFRESH_THEPAPERCROOKS: ${{ secrets.YT_REFRESH_THEPAPERCROOKS }}
+      YT_REFRESH_THEUNWRITTENTIMELINE: ${{ secrets.YT_REFRESH_THEUNWRITTENTIMELINE }}
+      YT_CLIENT_ID: ${{ secrets.YT_CLIENT_ID }}
+      YT_CLIENT_SECRET: ${{ secrets.YT_CLIENT_SECRET }}
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          git config user.name autopilot
+          git config user.email autopilot@users.noreply.github.com
+      - run: python autopilot.py places
+      - run: |
+          mkdir -p data
+          : > data/photo-test.txt
+          for id in $(cat places/test.txt 2>/dev/null); do python autopilot.py publish --dry-run --only "$id" >> data/photo-test.txt 2>&1 || true; done
+          cat data/photo-test.txt
+      - run: |
+          git add data && git commit -qm "Locations and photo test" || exit 0
+          for n in 1 2 3 4; do git pull -q --rebase origin main && git push -q origin HEAD:main && break; sleep 4; done

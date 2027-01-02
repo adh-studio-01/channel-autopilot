@@ -1,0 +1,112 @@
+{
+ "channel": "itdependsok",
+ "checked": "U.S. Department of Education press release (June 29, 2026); NPR report via LAist (July 2026); failure rates are department predictions.",
+ "slides": [
+  {
+   "type": "cover",
+   "kicker": "COLLEGE NEWS",
+   "title": "Juilliard's music degree could *fail* a federal money test",
+   "sub": "Your major has to take it too.",
+   "art": "ido2-shock"
+  },
+  {
+   "type": "big",
+   "title": "The test is one question",
+   "big": "Do grads earn *more* than people who never went to college?",
+   "numsize": 118,
+   "text": "",
+   "note": "Grad programs have to beat the typical bachelor's degree holder instead.",
+   "art": "ido1-exam",
+   "numh": 520
+  },
+  {
+   "type": "big",
+   "look": "alt",
+   "title": "Fail 2 years out of 3, and that program gets",
+   "big": "$0",
+   "numsize": 320,
+   "text": "in federal student loans. The school stays open. The *major* loses the loans.",
+   "art": "ido1-shock"
+  },
+  {
+   "type": "bars",
+   "title": "Who's *predicted* to fail",
+   "bars": [
+    [
+     "Certificates",
+     18
+    ],
+    [
+     "Associate degrees",
+     6
+    ],
+    [
+     "Master's degrees",
+     4
+    ],
+    [
+     "Bachelor's degrees",
+     1
+    ]
+   ],
+   "note": "Share of programs, by Education Department estimates."
+  },
+  {
+   "type": "big",
+   "look": "alt",
+   "title": "But for bachelor's in music, it's",
+   "big": "14%",
+   "numsize": 340,
+   "text": "The list includes *Juilliard*, New England Conservatory and Indiana's Jacobs School.",
+   "art": "ido2-worry"
+  },
+  {
+   "type": "sides",
+   "title": "Is that *fair?*",
+   "sides": [
+    [
+     "Yes",
+     "Taxpayers shouldn't fund programs that don't leave grads better off, the department says."
+    ],
+    [
+     "No",
+     "Artists' pay starts low and grows over time. Critics fear colleges will cut the arts early."
+    ]
+   ],
+   "note": "More than 800,000 students are in programs likely to fail.",
+   "art": "ido1-think"
+  },
+  {
+   "type": "time",
+   "title": "When it *hits*",
+   "steps": [
+    [
+     "Early 2027",
+     "First graduate earnings get calculated",
+     1
+    ],
+    [
+     "July 1, 2027",
+     "The rule takes effect"
+    ],
+    [
+     "2028-29",
+     "First programs could lose federal loans"
+    ]
+   ],
+   "note": "Nobody loses aid overnight.",
+   "art": "ido2-read"
+  },
+  {
+   "type": "end",
+   "title": "Should pay decide which majors get *loans?*",
+   "votes": [
+    "Yes",
+    "No"
+   ],
+   "send": "Send this to the music major in your life.",
+   "art": "ido1-point",
+   "sources": "Sources: U.S. Department of Education final rule (2026) and NPR via LAist, July 2026"
+  }
+ ]
+}

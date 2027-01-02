@@ -27,7 +27,7 @@ class Fake(BaseHTTPRequestHandler):
             v = {"views": 1000, "reach": 800, "shares": 96, "saved": 5, "likes": 50, "comments": 3, "ig_reels_avg_watch_time": 21500}
             if any(m not in v for m in q["metric"].split(",")) : return self.send({"error": "unsupported"}, 400)
             return self.send({"data": [{"name": m, "values": [{"value": v[m]}]} for m in q["metric"].split(",")]})
-        if "/C" in p: return self.send({"status_code": w["container"]})
+        if "/C" in p: return self.send({"status_code": "ERROR" if w.get("bad_video_story") and "STORIES" in str(w["containers"][-1]) and "video_url" in w["containers"][-1] else w["container"]})
         if "/M" in p: return self.send({"permalink": "https://ig/M1"})
         if p.endswith("/channels"): return self.send({"items": [{"id": "UCtest", "snippet": {"customUrl": "@" + w["yt"], "title": "T"}, "contentDetails": {"relatedPlaylists": {"uploads": "UU"}}}]})
         if p.endswith("/playlistItems"): return self.send({"items": [{"contentDetails": {"videoId": i}} for i in ("Y1", "Y2")]})
@@ -44,7 +44,7 @@ class Fake(BaseHTTPRequestHandler):
         if p == "/token": return self.send({"access_token": "short"})
         if p.endswith("/9/media"): w["containers"].append(dict(urllib.parse.parse_qsl(body.decode()))); return self.send({"id": f"C{len(w['containers'])}"})
         if p.endswith("/media_publish"):
-            w["published"] += 1; w["reels"].insert(0, {"id": "M1", "caption": w["containers"][-1]["caption"], "permalink": "https://ig/M1"})
+            w["published"] += 1; w["reels"].insert(0, {"id": "M1", "caption": w["containers"][-1].get("caption", ""), "permalink": "https://ig/M1"})
             return self.send({"error": "boom"}, 500) if w["crash"] else self.send({"id": "M1"})
         if p.endswith("/youtube/v3/videos"): w["details"] = json.loads(body); return self.send({}, headers={"Location": f"http://127.0.0.1:{self.server.server_port}/session"})
         if p.endswith("/thumbnails/set"): w["thumbs"] = w.get("thumbs", 0) + 1; w["asked_before_thumb"] = w.get("asked", 0)
@@ -58,7 +58,7 @@ class Fake(BaseHTTPRequestHandler):
 class Autopilot(unittest.TestCase):
     def setUp(self):
         self.dir = pathlib.Path(tempfile.mkdtemp()); shutil.copy(HERE / "config.json", self.dir)
-        cfg = json.loads((self.dir / "config.json").read_text()); cfg["channels"]["aajdekhtehai"].update(youtube="AajDekhteHai"); cfg["channels"]["aajdekhtehai"].pop("youtube_id", None); self.config(cfg)
+        cfg = json.loads((self.dir / "config.json").read_text()); cfg["channels"]["aajdekhtehai"].update(youtube="AajDekhteHai"); cfg["channels"]["aajdekhtehai"].pop("youtube_id", None); cfg["stories"] = False; self.config(cfg)
         for name in ("queue", "state", "data"): (self.dir / name).mkdir()
         self.server = ThreadingHTTPServer(("127.0.0.1", 0), Fake)
         self.world = self.server.world = dict(ig="aajdekhtehai", yt="aajdekhtehai", reels=[], containers=[], published=0, uploads=0, crash=False, picky=False, expires=0, container="FINISHED")
@@ -100,6 +100,38 @@ class Autopilot(unittest.TestCase):
         info = self.cfg["channels"]["aajdekhtehai"]
         info["youtube_id"] = "UCsomeoneelse"; self.config(self.cfg); self.queue(platforms=["youtube"]); self.assertIn("nothing was posted", self.run_it("publish").stdout); self.assertEqual(self.world["uploads"], 0)
         info.update(youtube_id="UCtest", youtube="old-handle"); self.config(self.cfg); self.queue(id="vit2", platforms=["youtube"]); self.run_it("publish", "--only", "vit2"); self.assertEqual(self.world["uploads"], 1)
+
+    def stories(self): self.cfg["stories"] = True; self.config(self.cfg)
+    def story(self): return json.loads((self.dir / "state" / "vit.json").read_text()).get("story")
+
+    def test_reel_goes_on_the_story_once(self):
+        self.stories(); self.queue(platforms=["instagram", "youtube"], cover="vit.jpg", seconds=33)
+        for _ in range(3): self.assertEqual(self.run_it("publish").returncode, 0)
+        self.assertEqual((self.world["published"], self.story()["status"]), (2, "posted"))
+        sent = self.world["containers"][1]; self.assertEqual(sent["media_type"], "STORIES"); self.assertTrue(sent["video_url"].endswith("vit.mp4"))
+
+    def test_long_or_rejected_reel_uses_the_picture(self):
+        self.stories(); self.queue(cover="vit.jpg", seconds=75); self.run_it("publish")
+        self.assertTrue(self.world["containers"][-1]["image_url"].endswith("vit.jpg")); self.assertEqual(self.story()["status"], "posted")
+        self.world["bad_video_story"] = True; self.queue(id="vit2", caption="Other", cover="vit2.jpg"); self.run_it("publish")
+        self.assertTrue(self.world["containers"][-1]["image_url"].endswith("vit2.jpg"))
+
+    def test_film_teaser_only_with_a_picture(self):
+        self.stories(); self.queue(platforms=["youtube"], short=False, cover="vit.jpg", story="vit-story.jpg"); self.run_it("publish")
+        self.assertEqual(self.story()["status"], "posted"); self.assertTrue(self.world["containers"][0]["image_url"].endswith("vit-story.jpg"))
+        self.queue(id="vit2", platforms=["youtube"], short=False, cover="vit.jpg"); self.run_it("publish"); self.assertEqual(self.world["published"], 1)
+
+    def test_old_posts_get_no_story(self):
+        self.queue(); self.run_it("publish"); self.stories(); self.env["AUTOPILOT_NOW"] = "2026-12-31T00:10:00-08:00"; self.run_it("publish"); self.assertIsNone(self.story())
+
+    def test_photo_post(self):
+        self.stories(); self.queue(video=None, images=["vit-01.jpg", "vit-02.jpg"], alt=["first", "second"]); self.run_it("publish"); self.run_it("publish")
+        one, two, both = self.world["containers"]
+        self.assertEqual((one["alt_text"], two["is_carousel_item"], both["media_type"], both["children"]), ("first", "true", "CAROUSEL", "C1,C2")); self.assertEqual((self.world["published"], self.story()), (1, None))
+
+    def test_photo_posts_have_their_own_daily_limit(self):
+        self.cfg["channels"]["aajdekhtehai"]["max_per_day"] = 1; self.config(self.cfg)
+        self.queue(video=None, images=["a.jpg", "b.jpg"]); self.queue(id="vit2", caption="Reel"); self.run_it("publish"); self.assertEqual(self.world["published"], 2)
 
     def test_posts_once(self):
         self.queue(platforms=["instagram", "youtube"])
