@@ -2,8 +2,12 @@
   "channel": "youdlastaday",
   "due": "2027-01-01T18:00:00-08:00",
   "instagram": {
-    "status": "publishing",
+    "status": "posted",
     "container": "18108007637168559",
-    "started": "2027-01-02T02:01:51.916600+00:00"
+    "started": "2027-01-02T02:01:51.916600+00:00",
+    "id": "18130686181714286",
+    "url": "https://www.instagram.com/reel/DhrQauPsJPF/",
+    "at": "2027-01-02T02:02:06.727505+00:00",
+    "error": null
   }
 }
