@@ -1,0 +1,39 @@
+{
+  "channel": "theunwrittentimeline",
+  "ai_label": true,
+  "approved": true,
+  "youtube_category": "27",
+  "id": "ut-internet-film",
+  "due": "2027-01-15T12:00:00-08:00",
+  "platforms": [
+    "youtube"
+  ],
+  "title": "What If The Internet Was Never Free?",
+  "caption": "In 1993, the Web was given away for free. In this timeline, someone sold it. Five cents a page, ten cents a message, and a teacher arrested for putting homework online.\n\n0:00 This video cost you $2\n0:33 The piece of paper (real)\n1:33 Would anyone pay? (real)\n2:23 The meter\n3:26 The page card\n4:11 The $96 million elephant\n5:03 Ellie\n5:39 The Back Door\n6:25 The trial\n7:04 Which one is cheaper?\n\nThe first two chapters are real history: CERN really gave the Web away on April 30, 1993, and France really ran a pay-by-the-minute online service for 30 years. Everything marked WHAT IF is imagined, including WebCo and all the characters. The patent date is a story device: real patent law is more complicated.\n\nSo which one is cheaper: five cents a page, or free but it never lets you go?\n\nSources:\nCERN, how the Web was given away: https://home.cern/twenty-years-free-and-open-www/\nMinnPost, the rise and fall of Gopher: https://www.minnpost.com/business/2016/08/rise-and-fall-gopher-protocol/\nMinitel: https://en.wikipedia.org/wiki/Minitel\nCNN Money, AOL's 1996 prices: https://money.cnn.com/1996/11/01/technology/aol/\nGuinness World Records, the first YouTube video: https://www.guinnessworldrecords.com/news/2026/4/happy-21st-youtube-how-the-platform-changed-video-sharing-culture\nITU, people online: https://www.itu.int/itu-d/reports/statistics/2025/10/15/ff25-internet-use\n\nArt and narration made with AI tools.\n\n#AlternateHistory #Internet #WhatIf",
+  "short": false,
+  "tags": [
+    "what if the internet was never free",
+    "what if google never existed",
+    "alternate history",
+    "history of the internet",
+    "world wide web",
+    "cern",
+    "gopher protocol",
+    "minitel",
+    "aol",
+    "what if",
+    "documentary"
+  ],
+  "cover": "ut-internet-film.jpg",
+  "video": "ut-internet-film.mp4",
+  "seconds": 480.0,
+  "parts": [
+    "ut-internet-film.mp4.part00",
+    "ut-internet-film.mp4.part01",
+    "ut-internet-film.mp4.part02",
+    "ut-internet-film.mp4.part03",
+    "ut-internet-film.mp4.part04",
+    "ut-internet-film.mp4.part05"
+  ],
+  "sha256": "9d8d3ef237a90e9874b6fc14a753754c5272b537be427ec1bc723f7e0d581078"
+}
