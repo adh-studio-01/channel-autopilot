@@ -36,3 +36,15 @@ Goal: people feel smarter after watching, and send it so their friends think the
 - Good shape: about 70% left early on, then a gentle slope to 45% or more.
 - Our sources: YouTube curve (metrics log, `yt curve`); Instagram gives average watch and 3-second skip only. Aim for 40% or more watched and under 35% skipped.
 - Never open on black, eyelids or a logo.
+
+## Working from more than one chat
+
+Each channel may have its own chat. The `queue/` folder here decides what posts. The posting calendar sheet is the owner's view of it, and he gives each chat the link.
+
+1. **Before picking a slot:** `git pull`, read `queue/`, and read the sheet's "Calendar" tab. Never use a date and time that channel already has.
+2. **Stay in your lane:** only touch posts whose `channel` is yours. Id prefixes: `adh-` Aaj Dekhte Hai, `ido-` It Depends Ok?, `mwt-` Main Waha Tha, `ylad-` You'd Last a Day, `re-` Richer Eventually, `pc-` The Paper Crooks.
+3. **Nothing posts without the owner's yes.** Queue it unapproved, show him the finished video, caption and time, then approve it.
+4. **Right after you queue, move, swap or approve a post,** update its row in "Calendar" in the same turn: Date, Time (PT), Channel, Video, Platform, Status, Notes. Reuse the matching "To make" row if there is one; otherwise add a row in date order and copy the formulas down. Never leave two rows for one post.
+5. **Status words:** To make, Needs your yes, Scheduled, Posted. Only the daily update sets Posted and fills "Results" and "Daily growth". Leave those alone.
+6. **If the sheet and the queue disagree, the queue is right.** Fix the sheet.
+7. **Videos and covers** go on the `media` branch. Fetch it fresh right before you push, and never overwrite another chat's push.
