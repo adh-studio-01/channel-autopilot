@@ -2,7 +2,8 @@
 
 Owner's rule (29 Dec 2026): pick the video ideas yourself and make them without asking. Nothing posts until he approves the finished video. Keep every channel in "approve" mode unless he says otherwise.
 
-1. Read `data/report.md`, `data/metrics.csv` and `config.json`. Compare posts at a similar `hours_live`. One post is a hint, not a pattern.
+1. **Start with `data/learn.md`** (owner, 2 Jan 2027: every channel's chat learns from its posted videos). Read your channel's part, then say to the owner in one line what this video does differently because of it. Never skip this.
+   Also read `data/report.md`, `data/metrics.csv` and `config.json`. Compare posts at a similar `hours_live`. One post is a hint, not a pattern.
 2. Judge college reels by shares per 100 reached first, then average watch time and skip rate. Say in one line what changes in the next video because of it.
 3. Make only what the queue needs for the next 3 days. One full render per video. If usage is tight, serve Aaj Dekhte Hai first.
 4. Check facts about real places and people. Leave out anything unconfirmed, or leave the post unapproved and say why.
@@ -28,6 +29,13 @@ Goal: people feel smarter after watching, and send it so their friends think the
 9. **No channel goes more than two days without a post.**
 
 ## Reading retention (owner, 1 Jan 2027)
+
+`data/learn.md` names every video's shape and its biggest fall, four times a day. Use it like this:
+
+- Open the finished video at the second of the biggest fall, name what is on screen, and don't repeat it.
+- Same problem in three videos: change the format, and tell the owner. Once: only watch it.
+- Copy what the most shared and "Strong" videos have in common, not their topic alone.
+- Change one thing at a time, so the next numbers show if it worked.
 
 - Cliff in the first 3 seconds: bad hook. Fix frame one only; the rest was never seen.
 - Falls after the hook: bad value. Something must pay off by second 5.

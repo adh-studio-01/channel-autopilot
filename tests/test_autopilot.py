@@ -36,6 +36,7 @@ class Fake(BaseHTTPRequestHandler):
             w["asked"] = w.get("asked", 0) + 1
             return self.send({"items": [{"processingDetails": {"processingStatus": w.get("processing") or ("succeeded" if w["asked"] > 2 else "processing")}}]})
         if p.endswith("/videos"): return self.send({"items": [{"statistics": {"viewCount": "200", "likeCount": "9", "commentCount": "1"}}]})
+        if p.endswith("/reports") and q.get("metrics") == "audienceWatchRatio": return self.send({"rows": [[i / 100, v] for i, v in enumerate(w["curve"])]})
         if p.endswith("/reports"): return self.send({"rows": [["Y1", 100, 31, 4]] if q.get("dimensions") else [[31, 4]]})
         self.send({}, 404)
 
@@ -204,6 +205,16 @@ class Autopilot(unittest.TestCase):
         self.assertEqual((got["R1"]["title"], got["R1"]["shares"], got["R1"]["views_24h"], got["Y1"]["type"], got["Y1"]["avg_watch_s"], got["Y1"]["shares"]), ("BITS 😭", "96", "", "Long video", "31", "4"))
         sheet = json.loads((self.dir / "data" / "sheet.json").read_text()); self.assertEqual((len(sheet["A2_to_F"][0]), len(sheet["I2_to_Q"][0]), sheet["last_row"], sheet["date"]), (6, 9, len(sheet["A2_to_F"]) + 1, "2026-12-30"))
         self.world["ytviews"] = 500; self.env["AUTOPILOT_NOW"] = "2026-12-31T20:40:00-08:00"; self.run_it("posts"); self.assertEqual((rows()["Y1"]["views"], rows()["Y1"]["views_24h"]), ("500", "300"))
+
+    def test_learn(self):
+        sys.path.insert(0, str(HERE)); import autopilot
+        line = lambda *p: [a + (b - a) * i / n for (a, b, n) in p for i in range(n)]
+        shapes = {"Bad hook": line((1, .28, 8), (.28, .15, 92)), "Bad value": line((1, .88, 35), (.88, .25, 25), (.25, .04, 40)), "Bad ending": line((1, .6, 83), (.6, .02, 17)),
+                  "Bad moment": line((1, .7, 48), (.7, .48, 7), (.48, .32, 45)), "Bad video": line((1, .1, 7), (.1, .05, 93)), "Strong": line((1, .72, 12), (.72, .47, 88))}
+        for name, curve in shapes.items(): self.assertEqual(autopilot.verdict(curve, 15)[0], name)
+        self.assertEqual(autopilot.verdict(shapes["Bad moment"], 15)[1], 8)
+        self.world["ytviews"] = 200; self.world["curve"] = shapes["Strong"]; self.run_it("posts"); self.assertEqual(self.run_it("learn").returncode, 0)
+        text = (self.dir / "data" / "learn.md").read_text(); self.assertIn("| Film, one | YouTube | 200 | Strong |", text); self.assertIn("## Main Waha Tha", text)
 
     def test_numbers(self):
         self.queue(platforms=["instagram", "youtube"]); self.run_it("publish"); self.world["picky"] = True; self.env["AUTOPILOT_NOW"] = "2026-12-31T20:40:00-08:00"

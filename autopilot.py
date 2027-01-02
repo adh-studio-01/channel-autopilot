@@ -908,7 +908,7 @@ def yt_posts(channel):
             continue
         h, m, sec = (int(x or 0) for x in re.fullmatch(r"P(?:\d+D)?T?(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?", v["contentDetails"].get("duration", "PT0S")).groups())
         stats = {k: int(n) for k, n in v.get("statistics", {}).items()}
-        yield {"id": v["id"], "type": "Long video" if h * 3600 + m * 60 + sec > 180 else "Short", "posted": v["snippet"]["publishedAt"], "title": v["snippet"]["title"].strip(), "url": f"https://youtu.be/{v['id']}",
+        yield {"id": v["id"], "type": "Long video" if h * 3600 + m * 60 + sec > 180 else "Short", "posted": v["snippet"]["publishedAt"], "title": v["snippet"]["title"].strip(), "url": f"https://youtu.be/{v['id']}", "seconds": h * 3600 + m * 60 + sec,
                "views": stats.get("viewCount"), "likes": stats.get("likeCount"), "comments": stats.get("commentCount"), **watch.get(v["id"], {})}
 
 
@@ -1089,6 +1089,102 @@ def cmd_metrics(_args):
     return 1 if failed else 0
 
 
+FIX = {"Bad video": "Nearly everyone leaves at once. Change the idea and frame one, don't just trim it.",
+       "Bad hook": "They leave in the first seconds. Fix frame one and the first line; the rest was hardly seen.",
+       "Bad value": "The hook works but the story doesn't pay off. Give a real answer or turn by second 5, then one every 3 to 5 seconds.",
+       "Bad moment": "One scene loses people. Cut, shorten or move scenes like the one at that second.",
+       "Bad ending": "They leave at the ending or the ask. End inside the story and loop back to the first line.",
+       "Slow leak": "No single bad spot. Cut it shorter and make every scene open the next question.",
+       "Strong": "Copy this hook type, pace and length in the next videos.",
+       "Good hook": "The opening works. Use this hook type again and check the middle on YouTube's curve."}
+
+
+def verdict(curve, seconds):
+    """Names the shape of a retention curve (share still watching, start to end) and the second with the steepest fall."""
+    n = len(curve)
+    at = lambda share: curve[min(n - 1, max(0, int(share * n)))]
+    step, hook = max(1, round(n * .08)), min(.3, max(.05, 3 / max(seconds, 1)))
+    early, end = at(hook), at(.95)
+    first, last = int(hook * n), int(.82 * n) - step
+    falls = [(curve[i] - curve[i + step], i) for i in range(first, max(first + 1, last))]
+    fall, where = max(falls)
+    second = round((where + step / 2) / n * seconds)
+    if early < .2:
+        return "Bad video", round(hook * seconds)
+    if early < .5:
+        return "Bad hook", round(hook * seconds)
+    if at(.82) - at(.98) >= .25:
+        return "Bad ending", round(.82 * seconds)
+    if end < .2 and early >= .5:
+        return "Bad value", second
+    if fall >= .15:
+        return "Bad moment", second
+    return ("Strong", None) if end >= .45 else ("Slow leak", second)
+
+
+def cmd_learn(_args):
+    """Turns every video's retention into a name and a fix, per channel, in data/learn.md. Only reads."""
+    failed, today = 0, now().date().isoformat()
+    length = {}
+    with (ROOT / "data" / "posts.csv").open(encoding="utf-8") as handle:
+        table = list(csv.DictReader(handle))
+    lines = ["# What to learn before the next video", "", f"Updated {today}. Read your channel's part before you write a script. Made by `autopilot.py learn`; don't edit by hand.", "",
+             "Curves come from YouTube (a day or two late, and only from 50 views). Instagram gives the share who skip in 3 seconds and the average watch. One video is a hint; the same problem in three is a pattern.", ""]
+    for channel, name in CHANNEL_NAMES.items():
+        if channel not in config()["channels"]:
+            continue
+        mine, seen = [r for r in table if r["channel"] == channel], []
+        if secret("YT_REFRESH", channel)[1]:
+            try:
+                auth = {"Authorization": f"Bearer {yt_access(channel)}"}
+                for video in yt_posts(channel):
+                    length[video["id"]] = video["seconds"]
+                    if (video.get("views") or 0) < 50:
+                        continue
+                    query = {"ids": "channel==MINE", "startDate": "2026-12-01", "endDate": today, "metrics": "audienceWatchRatio", "dimensions": "elapsedVideoTimeRatio", "filters": f"video=={video['id']}"}
+                    curve = [r[1] for r in http("GET", f"{ANALYTICS}/v2/reports?" + urllib.parse.urlencode(query), headers=auth).get("rows") or []]
+                    if len(curve) < 20:
+                        continue
+                    label, second = verdict(curve, video["seconds"])
+                    seen.append((video["views"], video["title"], "YouTube", label, second, f"{round(100 * sum(curve) / len(curve))}% of {video['seconds']} s"))
+            except (ApiError, KeyError, IndexError) as error:
+                failed += 1
+                print(f"PROBLEM {channel} (learn): {error}")
+        twin = {}
+        for path in (ROOT / "state").glob("*.json"):
+            state = read(path)
+            if state.get("channel") == channel and state.get("youtube", {}).get("id") in length:
+                twin[state.get("instagram", {}).get("id")] = length[state["youtube"]["id"]]
+        for row in mine:
+            if row["platform"] != "instagram" or not row["skip_rate"] or int(row["reach"] or 0) < 50:
+                continue
+            skip, watch, seconds = float(row["skip_rate"]), float(row["avg_watch_s"] or 0), twin.get(row["id"])
+            share = watch / seconds if seconds else None
+            label = "Bad hook" if skip >= 50 else "Strong" if skip < 40 and (share or 0) >= .5 else "Good hook" if skip < 40 else "Bad value" if share is not None and share < .35 else "Slow leak"
+            seen.append((int(row["views"] or 0), row["title"], "Instagram", label, None, f"{watch:.0f} s" + (f" of {seconds} s" if seconds else "") + f", {skip:.0f}% skip"))
+        lines += [f"## {name}", ""]
+        if not seen:
+            lines += ["Not enough views yet. Follow the rules in PLAYBOOK.md.", ""]
+            continue
+        sent = [(100 * float(r["shares"]) / int(r["reach"]), r["title"]) for r in mine if r["platform"] == "instagram" and r["shares"] and int(r["reach"] or 0) >= 100]
+        if sent:
+            rate, title = max(sent)
+            lines += [f"**Most shared:** {title[:80]} ({rate:.1f} shares per 100 people reached)", ""]
+        count = {}
+        for item in seen:
+            count[item[3]] = count.get(item[3], 0) + 1
+        weak = sorted((k for k in count if k not in ("Strong", "Good hook")), key=lambda k: -count[k])
+        if weak:
+            lines += [f"**Fix first:** {weak[0]} ({count[weak[0]]} of {len(seen)}). {FIX[weak[0]]}", ""]
+        lines += ["| Video | Where | Views | Shape | Biggest fall | Watched |", "|---|---|---|---|---|---|"]
+        lines += [f"| {title[:60].replace('|', '/')} | {where} | {views} | {label} | {'' if second is None else f'{second} s'} | {watched} |" for views, title, where, label, second, watched in sorted(seen, reverse=True, key=lambda x: x[0])]
+        lines.append("")
+    lines += ["## What each shape means", ""] + [f"- **{k}:** {v}" for k, v in FIX.items()] + [""]
+    (ROOT / "data" / "learn.md").write_text("\n".join(lines), encoding="utf-8")
+    persist("Update what to learn from the numbers")
+    return 1 if failed else 0
+
+
 def report(table):
     latest = {}
     with table.open(encoding="utf-8") as handle:
@@ -1116,6 +1212,7 @@ def main():
     sub.add_parser("inventory").set_defaults(run=cmd_inventory)
     sub.add_parser("posts").set_defaults(run=cmd_posts)
     sub.add_parser("metrics").set_defaults(run=cmd_metrics)
+    sub.add_parser("learn").set_defaults(run=cmd_learn)
     p = sub.add_parser("growth")
     p.add_argument("--deep", action="store_true", help="also print where the views come from")
     p.set_defaults(run=cmd_growth)
