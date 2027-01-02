@@ -1,0 +1,2 @@
+const typing=()=>({aL:[-.35,.95+sin(T*16)*.06],aR:[.35,-.95+sin(T*16+2)*.06]});
+const clock=(x,y,r,sp,col)=>{E(x,y,r,r,col,{sh:18});E(x,y,r*.82,r*.82,P.white,{sh:0});c.strokeStyle=P.ink;c.lineCap='round';for(const[l,w,v]of[[.45,.09,sp/7],[.68,.055,sp]]){const a=T*v+x;c.lineWidth=r*w;c.beginPath();c.moveTo(x,y);c.lineTo(x+sin(a)*r*l,y-cos(a)*r*l);c.stroke()}E(x,y,r*.07,r*.07,P.orange,{sh:0})};
