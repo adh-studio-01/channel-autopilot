@@ -1,0 +1,26 @@
+{
+  "id": "pc-forger-goring",
+  "channel": "thepapercrooks",
+  "due": "2027-01-09T17:00:00-08:00",
+  "platforms": [
+    "instagram",
+    "youtube"
+  ],
+  "video": "pc-forger-goring.mp4",
+  "title": "Paint or Die: The Forger Who Fooled Göring",
+  "caption": "The forger who fooled Göring had to prove his Vermeer was fake, or face execution.\n\nHero or crook? Pick a side.\n\nThe true story of Han van Meegeren. Some details vary by source. Made with AI.\n\n#thepapercrooks #hanvanmeegeren #vermeer #artforgery #ww2history",
+  "short": true,
+  "ai_label": true,
+  "approved": true,
+  "tags": [
+    "han van meegeren",
+    "vermeer",
+    "art forgery",
+    "hermann goring",
+    "con man",
+    "true crime",
+    "ww2 history"
+  ],
+  "youtube_category": "24",
+  "cover": "pc-forger-goring.jpg"
+}
