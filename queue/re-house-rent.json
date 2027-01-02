@@ -1,0 +1,33 @@
+{
+  "id": "re-house-rent",
+  "channel": "richereventually",
+  "due": "2027-01-09T10:00:00-08:00",
+  "platforms": [
+    "youtube"
+  ],
+  "video": "re-house-rent.mp4",
+  "title": "They Bought Your House With Your Own Rent",
+  "caption": "Leveraged buyouts explained with one house: how a buyer uses borrowed money, and why the company owes it. Brad buys your house, the house owes the loan, and your rent pays it back. Then the same trick buys Toys \"R\" Us and Hilton, with very different endings.\n\n0:00 Who is this man?\n0:30 How Brad paid\n1:04 Why borrow at all?\n1:37 The payday before the payday\n2:16 The toy store\n3:24 The one that worked\n3:59 The odds\n4:26 Two endings\n4:49 The scoreboard\n5:01 Three questions to ask\n\nSources: company filings, Bloomberg, Fortune, BuzzFeed News, Blackstone, PitchBook, and research by Ayash and Rastad. The $470 million in fees is a reported figure. Brad, the house and its numbers are made up.\n\nThis video is for education. It is not financial or legal advice. Voice and animation made with AI tools.\n\n#leveragedbuyout #privateequity #business",
+  "short": false,
+  "ai_label": true,
+  "approved": true,
+  "tags": [
+    "leveraged buyout",
+    "leveraged buyout explained",
+    "LBO explained",
+    "private equity",
+    "private equity explained",
+    "Toys R Us bankruptcy",
+    "Hilton Blackstone",
+    "how debt works",
+    "business explained"
+  ],
+  "youtube_category": "27",
+  "cover": "re-house-rent.jpg",
+  "parts": [
+    "re-house-rent.mp4.part00",
+    "re-house-rent.mp4.part01",
+    "re-house-rent.mp4.part02"
+  ],
+  "sha256": "4f94a55f6178bb4f33820c6b269ad051a5969ff9c5fad21c1057df24eb4037dd"
+}

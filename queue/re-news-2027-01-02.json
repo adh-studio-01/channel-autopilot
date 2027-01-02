@@ -1,0 +1,35 @@
+{
+  "id": "re-news-2027-01-02",
+  "channel": "richereventually",
+  "due": "2027-01-02T12:00:00-08:00",
+  "platforms": [
+    "instagram"
+  ],
+  "images": [
+    "re-news-2027-01-02-01.jpg",
+    "re-news-2027-01-02-02.jpg",
+    "re-news-2027-01-02-03.jpg",
+    "re-news-2027-01-02-04.jpg",
+    "re-news-2027-01-02-05.jpg",
+    "re-news-2027-01-02-06.jpg",
+    "re-news-2027-01-02-07.jpg",
+    "re-news-2027-01-02-08.jpg",
+    "re-news-2027-01-02-09.jpg"
+  ],
+  "title": "What $1,000 became in 2026",
+  "caption": "What would $1,000 have become in 2026? Depends where you put it.\n\nModerna: $8,647\nOil: $1,484\nS&P 500: $1,061\nGold: $829\nBitcoin: $564\nFair Isaac (the FICO score company): $354\n\nGold is supposed to be the calm one. It had its worst year since 2013. The boring option, owning all 500 companies, quietly made 6%.\n\nBe honest: which one would you have picked last January?\n\nPrice change only, Dec 31, 2025 to Dec 31, 2026. No dividends, fees or taxes. Oil is the Brent crude price. Sources: AP, Reuters, Dow Jones Market Data, StockTitan, TokenPost. Past results don't predict future ones. Not investment advice. Illustrations made with AI tools.\n\n#investing #stockmarket #bitcoin #gold #personalfinance",
+  "short": true,
+  "ai_label": true,
+  "approved": true,
+  "alt": [
+    "$1,000 in 2026. One left you $354. One made it $8,647. Choices: gold, oil, bitcoin, stocks.",
+    "S&P 500: $1,000 became $1,061, up 6%. Its weakest year since 2022, but the fourth up year in a row.",
+    "Gold: $1,000 became $829, down 17%. It hit a record in January, then had its worst year since 2013.",
+    "Bitcoin: $1,000 became $564, down 44%. Two losing years in a row, which had never happened before.",
+    "Oil: $1,000 became $1,484, up 48%. Its biggest jump since 2021.",
+    "Fair Isaac, the company behind the FICO credit score: $1,000 became $354, down 65%. Worst S&P 500 stock of 2026.",
+    "Moderna, the vaccine maker: $1,000 became $8,647, up 765%. Best S&P 500 stock of 2026.",
+    "Bar chart of the same $1,000: Moderna $8,647, oil $1,484, S&P 500 $1,061, gold $829, bitcoin $564, Fair Isaac $354.",
+    "Owning all 500 got you 6%. Picking one got you anywhere from minus 65% to plus 765%. Nobody knew which on January 1. Sources and disclaimer."
+  ]
+}
