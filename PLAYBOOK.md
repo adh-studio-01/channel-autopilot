@@ -60,3 +60,10 @@ For **Aaj Dekhte Hai** and **It Depends Ok?**, every reel must open on something
 5. **Never invent one.** If it can't be sourced, say so and ask the owner to check with a student.
 
 Good examples: Manipal (never leave your umbrella on the Food Court rack), Kirori Mal (a murder on the lawn is only The Players rehearsing), Michigan (don't step on the M), Ohio State (hold hands on the Long Walk).
+
+## Stories and photo posts
+- Every reel goes on that channel's Instagram story by itself right after it posts (the owner approved this for all channels on January 2, 2027). Nothing to do. `"story": false` in a queue file turns it off for one post.
+- A YouTube-only film gets a story teaser if you add one: make it with `news/story.py` and pass `--story FILE` to `add --long`. Always do this for new films.
+- Instagram doesn't let tools add link, poll or location stickers to stories.
+- Photo posts: `add --images a.jpg b.jpg ... --alt-file words.txt --platforms instagram`. They don't count toward the reels' daily limit. Daily education news for Aaj Dekhte Hai and It Depends Ok? follows `news/README.md`.
+- A reel's location needs a Facebook place Page ID in `--instagram-location-id`. If Instagram refuses it, the reel posts without one.
