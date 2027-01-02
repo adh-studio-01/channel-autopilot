@@ -1,0 +1,25 @@
+{
+  "id": "re-raise",
+  "channel": "richereventually",
+  "due": "2027-01-10T18:00:00-08:00",
+  "platforms": [
+    "instagram",
+    "youtube"
+  ],
+  "video": "re-raise.mp4",
+  "title": "You Got a 3% Raise. It Was a Pay Cut.",
+  "caption": "A 3% raise can be a pay cut. US pay grew 3.0% in the year to November 2026. Prices grew 3.7%.\n\nOn $60,000, that's $150 more a month coming in and $185 more going out.\n\nDid your last raise beat 3.7%?\n\nExample before tax. Source: US Bureau of Labor Statistics. Not financial advice. Made with AI tools.\n\n#payraise #inflation #salary #personalfinance #costofliving",
+  "short": true,
+  "ai_label": true,
+  "approved": true,
+  "tags": [
+    "pay raise",
+    "inflation",
+    "real wages",
+    "salary",
+    "personal finance",
+    "cost of living"
+  ],
+  "youtube_category": "27",
+  "cover": "re-raise.jpg"
+}
