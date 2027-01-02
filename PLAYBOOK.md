@@ -48,3 +48,15 @@ Each channel may have its own chat. The `queue/` folder here decides what posts.
 5. **Status words:** To make, Needs your yes, Scheduled, Posted. Only the daily update sets Posted and fills "Results" and "Daily growth". Leave those alone.
 6. **If the sheet and the queue disagree, the queue is right.** Fix the sheet.
 7. **Videos and covers** go on the `media` branch. Fetch it fresh right before you push, and never overwrite another chat's push.
+
+## Insider hooks (owner, 1 Jan 2027: every reel, no exceptions)
+
+For **Aaj Dekhte Hai** and **It Depends Ok?**, every reel must open on something only that college's students know.
+
+1. **Research first.** Find the rule, habit, nickname or superstition in student papers, student blogs, survival guides or threads. Keep the source link in the report to the owner.
+2. **The test:** swap in another college's name. If the hook still works, it isn't insider. Rain, mess food, attendance, hostel Wi-Fi and "class shifted" fail unless tied to a named place or habit.
+3. **Frame 1 shows it happening** at the real place, with the college name largest on screen. An outsider should laugh at the situation; an insider should tag a friend.
+4. **The story grows from the hook,** and the last line or shot comes back to it.
+5. **Never invent one.** If it can't be sourced, say so and ask the owner to check with a student.
+
+Good examples: Manipal (never leave your umbrella on the Food Court rack), Kirori Mal (a murder on the lawn is only The Players rehearsing), Michigan (don't step on the M), Ohio State (hold hands on the Long Walk).
