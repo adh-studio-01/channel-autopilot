@@ -63,7 +63,7 @@ Good examples: Manipal (never leave your umbrella on the Food Court rack), Kiror
 
 ## Stories and photo posts
 - Every reel goes on that channel's Instagram story by itself right after it posts (the owner approved this for all channels on January 2, 2027). Nothing to do. `"story": false` in a queue file turns it off for one post.
-- A YouTube-only film gets a story teaser if you add one: make it with `news/story.py` and pass `--story FILE` to `add --long`. Always do this for new films.
+- A YouTube-only film gets a story teaser if you add one: make it with `news/story.py` and pass `--story FILE` to `add --long`. **Every channel's chat must do this for every new film** (owner's request, January 2, 2027). Use the film's own title or hook as the line, and show the owner the teaser with the film.
 - Instagram doesn't let tools add link, poll or location stickers to stories.
 - Photo posts: `add --images a.jpg b.jpg ... --alt-file words.txt --platforms instagram`. They don't count toward the reels' daily limit. Daily education news for Aaj Dekhte Hai and It Depends Ok? follows `news/README.md`.
 - A reel's location needs a Facebook place Page ID in `--instagram-location-id`. Find it at facebook.com/PAGENAME/about_profile_transparency (no login), add it to `places/ids.json` and push; `data/places.json` then says if Instagram accepts it. If Instagram refuses it, the reel posts without one.
